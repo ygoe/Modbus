@@ -63,6 +63,19 @@ public class ModbusTcpListener : IDisposable, IHostedService
 	/// </summary>
 	public TimeSpan IncompleteRequestTimeout { get; set; } = TimeSpan.FromSeconds(2);
 
+	/// <summary>
+	/// Gets or sets an action that configures the listening socket before it is bound, for example
+	/// to set socket options. Default is null.
+	/// </summary>
+	/// <remarks>
+	/// The action is invoked on every <see cref="StartAsync"/> with the new socket, after
+	/// <see cref="Socket.DualMode"/> was set for an IPv6 address. Options like
+	/// <see cref="SocketOptionName.ReuseAddress"/> or the platform's reuse-port option only take
+	/// effect if they are set before binding, which this allows. If the action throws, the
+	/// listener is not started.
+	/// </remarks>
+	public Action<Socket>? ConfigureSocket { get; set; }
+
 	#endregion Properties
 
 	#region IHostedService implementation
@@ -80,10 +93,20 @@ public class ModbusTcpListener : IDisposable, IHostedService
 		if (Port < 0 || Port > ushort.MaxValue)
 			throw new ArgumentException($"The port number is not in the valid range: {Port}");
 
-		tcpListener = new TcpListener(IPAddress, Port);
-		if (IPAddress.AddressFamily == AddressFamily.InterNetworkV6)
-			tcpListener.Server.DualMode = true;
-		tcpListener.Start();
+		var newListener = new TcpListener(IPAddress, Port);
+		try
+		{
+			if (IPAddress.AddressFamily == AddressFamily.InterNetworkV6)
+				newListener.Server.DualMode = true;
+			ConfigureSocket?.Invoke(newListener.Server);
+			newListener.Start();
+		}
+		catch
+		{
+			newListener.Dispose();
+			throw;
+		}
+		tcpListener = newListener;
 		logger?.LogInformation("Listening for TCP connections");
 
 		runListenerCts = new CancellationTokenSource();

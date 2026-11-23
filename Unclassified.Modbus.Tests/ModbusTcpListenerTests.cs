@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Sockets;
 using Unclassified.Modbus.Tests.Fakes;
 
 namespace Unclassified.Modbus.Tests;
@@ -57,6 +58,64 @@ public class ModbusTcpListenerTests
 		await listener.StopAsync(cts.Token).WaitAsync(stopTimeout, TestContext.CancellationToken);
 
 		Assert.AreEqual((ushort)0x1234, objects.GetUInt16(0));
+	}
+
+	/// <summary>
+	/// Checks that the socket is configured before it is bound, on every start.
+	/// </summary>
+	[TestMethod]
+	public async Task Start_ConfigureSocket_AppliesBeforeBind()
+	{
+		var sockets = new List<Socket>();
+		var boundStates = new List<bool>();
+		using var listener = new ModbusTcpListener(new MemoryRequestHandler(), null)
+		{
+			IPAddress = IPAddress.IPv6Loopback,
+			Port = 0,
+			ConfigureSocket = socket =>
+			{
+				boundStates.Add(socket.IsBound);
+				socket.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
+				sockets.Add(socket);
+			}
+		};
+		var reuseStates = new List<bool>();
+		for (int i = 0; i < 2; i++)
+		{
+			await listener.StartAsync(CancellationToken.None);
+			Assert.IsNotNull(listener.LocalEndPoint);
+			object? reuse = sockets[^1].GetSocketOption(
+				SocketOptionLevel.Socket, SocketOptionName.ReuseAddress);
+			reuseStates.Add(reuse is int value && value != 0);
+			await listener.StopAsync(CancellationToken.None)
+				.WaitAsync(stopTimeout, TestContext.CancellationToken);
+		}
+
+		Assert.HasCount(2, sockets);
+		CollectionAssert.AreEqual(new[] { false, false }, boundStates);
+		CollectionAssert.AreEqual(new[] { true, true }, reuseStates);
+	}
+
+	/// <summary>
+	/// Checks that a failing socket configuration does not leave the listener running.
+	/// </summary>
+	[TestMethod]
+	public async Task Start_ConfigureSocketThrows_CanStartAgain()
+	{
+		using var listener = new ModbusTcpListener(new MemoryRequestHandler(), null)
+		{
+			IPAddress = IPAddress.IPv6Loopback,
+			Port = 0,
+			ConfigureSocket = _ => throw new InvalidOperationException("Test")
+		};
+		await Assert.ThrowsExactlyAsync<InvalidOperationException>(
+			() => listener.StartAsync(CancellationToken.None));
+		Assert.IsNull(listener.LocalEndPoint);
+
+		listener.ConfigureSocket = null;
+		await listener.StartAsync(CancellationToken.None);
+		Assert.IsNotNull(listener.LocalEndPoint);
+		await listener.StopAsync(CancellationToken.None).WaitAsync(stopTimeout, TestContext.CancellationToken);
 	}
 
 	/// <summary>
