@@ -29,7 +29,7 @@ dotnet run --project ModbusServerDemo
 ## Projects
 
 - **Unclassified.Modbus** (net9.0 and net10.0, AOT-compatible): the library, with the client, its transports and the server described under Architecture.
-- **Unclassified.Modbus.UnitTests** (net9.0 and net10.0): the MSTest tests; see Unit test guidelines.
+- **Unclassified.Modbus.UnitTests** (net10.0): the MSTest tests; see Unit test guidelines.
 - **ModbusClientDemo** (net10.0): a console app that reads from and writes to a device over TCP or a serial port. It is published trimmed as a single file.
 - **ModbusServerDemo** (net10.0): a console app that runs a Modbus TCP server. It compiles `ModbusClientDemo/Util/ConsoleLogger.cs` as a linked file.
 
