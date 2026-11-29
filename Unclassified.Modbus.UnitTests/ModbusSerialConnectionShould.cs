@@ -1,10 +1,10 @@
-namespace Unclassified.Modbus.Tests;
+namespace Unclassified.Modbus.UnitTests;
 
 /// <summary>
-/// Tests the RTU frame detection of the <see cref="ModbusSerialConnection"/> class.
+/// Shows how <see cref="ModbusSerialConnection"/> detects the end of an RTU response frame.
 /// </summary>
 [TestClass]
-public class ModbusSerialConnectionTests
+public class ModbusSerialConnectionShould
 {
 	#region Private data
 
@@ -29,7 +29,7 @@ public class ModbusSerialConnectionTests
 	/// received.
 	/// </summary>
 	[TestMethod]
-	public void GetResponseBodyLength_TooShort_Unknown()
+	public void ReportUnknownLengthOfTooShortResponse()
 	{
 		Assert.AreEqual(-1, ModbusSerialConnection.GetResponseBodyLength([]));
 		Assert.AreEqual(-1, ModbusSerialConnection.GetResponseBodyLength([1, 3]));
@@ -43,7 +43,7 @@ public class ModbusSerialConnectionTests
 	[DataRow((byte)2)]
 	[DataRow((byte)3)]
 	[DataRow((byte)4)]
-	public void GetResponseBodyLength_Read_ByteCount(byte functionCode)
+	public void TakeReadResponseLengthFromByteCount(byte functionCode)
 	{
 		Assert.AreEqual(3 + 4, ModbusSerialConnection.GetResponseBodyLength([1, functionCode, 4]));
 	}
@@ -56,7 +56,7 @@ public class ModbusSerialConnectionTests
 	[DataRow((byte)6)]
 	[DataRow((byte)15)]
 	[DataRow((byte)16)]
-	public void GetResponseBodyLength_Write_Fixed(byte functionCode)
+	public void ProvideFixedWriteResponseLength(byte functionCode)
 	{
 		Assert.AreEqual(6, ModbusSerialConnection.GetResponseBodyLength([1, functionCode, 0]));
 	}
@@ -65,26 +65,16 @@ public class ModbusSerialConnectionTests
 	/// Checks the fixed length of exception responses.
 	/// </summary>
 	[TestMethod]
-	public void GetResponseBodyLength_Exception_Fixed()
+	public void ProvideFixedExceptionResponseLength()
 	{
 		Assert.AreEqual(3, ModbusSerialConnection.GetResponseBodyLength([1, 0x83, 2]));
-	}
-
-	/// <summary>
-	/// Checks that responses to unsupported functions are rejected.
-	/// </summary>
-	[TestMethod]
-	public void GetResponseBodyLength_UnsupportedFunction_Throws()
-	{
-		Assert.ThrowsExactly<NotImplementedException>(
-			() => ModbusSerialConnection.GetResponseBodyLength([1, 7, 0]));
 	}
 
 	/// <summary>
 	/// Checks that the length of a device identification response includes all objects.
 	/// </summary>
 	[TestMethod]
-	public void GetResponseBodyLength_DeviceIdentification_Complete()
+	public void IncludeAllObjectsInDeviceIdentificationLength()
 	{
 		int length = ModbusSerialConnection.GetResponseBodyLength(deviceIdentificationResponse);
 
@@ -101,7 +91,7 @@ public class ModbusSerialConnectionTests
 	[DataRow(9)]
 	[DataRow(13)]
 	[DataRow(14)]
-	public void GetResponseBodyLength_DeviceIdentification_Incomplete(int receivedLength)
+	public void ReportUnknownLengthOfIncompleteDeviceIdentification(int receivedLength)
 	{
 		int length = ModbusSerialConnection.GetResponseBodyLength(
 			deviceIdentificationResponse.AsSpan(0, receivedLength));

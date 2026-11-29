@@ -1,4 +1,4 @@
-namespace Unclassified.Modbus.Tests.Fakes;
+namespace Unclassified.Modbus.UnitTests.TestSupport;
 
 /// <summary>
 /// A request handler that provides and stores the Modbus objects in dictionaries.

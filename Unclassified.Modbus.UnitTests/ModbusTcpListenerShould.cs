@@ -1,14 +1,14 @@
 using System.Net;
 using System.Net.Sockets;
-using Unclassified.Modbus.Tests.Fakes;
+using static Unclassified.Modbus.UnitTests.TestSupport.TcpHelper;
 
-namespace Unclassified.Modbus.Tests;
+namespace Unclassified.Modbus.UnitTests;
 
 /// <summary>
-/// Tests starting and stopping the <see cref="ModbusTcpListener"/> class.
+/// Shows how <see cref="ModbusTcpListener"/> starts and stops.
 /// </summary>
 [TestClass]
-public class ModbusTcpListenerTests
+public class ModbusTcpListenerShould
 {
 	#region Private data
 
@@ -25,7 +25,7 @@ public class ModbusTcpListenerTests
 	/// Checks that an available port is used and provided if the port is 0.
 	/// </summary>
 	[TestMethod]
-	public async Task Start_Port0_ProvidesLocalEndPoint()
+	public async Task ProvideLocalEndPointOfAvailablePort()
 	{
 		using var listener = await StartListener(new MemoryRequestHandler());
 		var localEndPoint = listener.LocalEndPoint;
@@ -41,7 +41,7 @@ public class ModbusTcpListenerTests
 	/// Checks that the listener accepts connections on an IPv4 address.
 	/// </summary>
 	[TestMethod]
-	public async Task Start_IPv4Address_AcceptsConnections()
+	public async Task AcceptConnectionsOnIPv4Address()
 	{
 		var handler = new MemoryRequestHandler();
 		handler.HoldingRegisters[0] = 0x1234;
@@ -64,7 +64,7 @@ public class ModbusTcpListenerTests
 	/// Checks that the socket is configured before it is bound, on every start.
 	/// </summary>
 	[TestMethod]
-	public async Task Start_ConfigureSocket_AppliesBeforeBind()
+	public async Task ConfigureSocketBeforeBind()
 	{
 		var sockets = new List<Socket>();
 		var boundStates = new List<bool>();
@@ -100,7 +100,7 @@ public class ModbusTcpListenerTests
 	/// Checks that a failing socket configuration does not leave the listener running.
 	/// </summary>
 	[TestMethod]
-	public async Task Start_ConfigureSocketThrows_CanStartAgain()
+	public async Task StartAgainAfterSocketConfigurationFailed()
 	{
 		using var listener = new ModbusTcpListener(new MemoryRequestHandler(), null)
 		{
@@ -123,7 +123,7 @@ public class ModbusTcpListenerTests
 	/// connections.
 	/// </summary>
 	[TestMethod]
-	public async Task Stop_ImmediatelyAfterStart_Completes()
+	public async Task StopImmediatelyAfterStart()
 	{
 		for (int i = 0; i < 10; i++)
 		{
@@ -137,7 +137,7 @@ public class ModbusTcpListenerTests
 	/// Checks that stopping a stopped listener has no effect.
 	/// </summary>
 	[TestMethod]
-	public async Task Stop_Twice_Completes()
+	public async Task StopTwice()
 	{
 		using var listener = await StartListener(new MemoryRequestHandler());
 
@@ -149,34 +149,12 @@ public class ModbusTcpListenerTests
 
 	#endregion Listener lifecycle
 
-	#region Helper methods
+	#region Properties
 
 	/// <summary>
-	/// Starts a listener on an available port.
+	/// Gets or sets the context of the current test.
 	/// </summary>
-	/// <param name="requestHandler">The request handler of the listener.</param>
-	/// <param name="incompleteRequestTimeout">The incomplete request timeout, or null for the
-	///   default.</param>
-	/// <param name="address">The IP address to listen on, or null for the IPv6 loopback
-	///   address.</param>
-	/// <returns>The started listener.</returns>
-	internal static async Task<ModbusTcpListener> StartListener(
-		ModbusRequestHandler requestHandler,
-		TimeSpan? incompleteRequestTimeout = null,
-		IPAddress? address = null)
-	{
-		var listener = new ModbusTcpListener(requestHandler, null)
-		{
-			IPAddress = address ?? IPAddress.IPv6Loopback,
-			Port = 0
-		};
-		if (incompleteRequestTimeout != null)
-			listener.IncompleteRequestTimeout = incompleteRequestTimeout.Value;
-		await listener.StartAsync(CancellationToken.None);
-		return listener;
-	}
-
 	public TestContext TestContext { get; set; }
 
-	#endregion Helper methods
+	#endregion Properties
 }

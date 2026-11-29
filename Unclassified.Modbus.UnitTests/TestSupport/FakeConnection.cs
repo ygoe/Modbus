@@ -1,6 +1,6 @@
 using Microsoft.Extensions.Logging;
 
-namespace Unclassified.Modbus.Tests.Fakes;
+namespace Unclassified.Modbus.UnitTests.TestSupport;
 
 /// <summary>
 /// A Modbus connection and its factory that record the request bodies and generate the response

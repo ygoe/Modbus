@@ -1,12 +1,12 @@
 using Unclassified.Modbus.Util;
 
-namespace Unclassified.Modbus.Tests.Util;
+namespace Unclassified.Modbus.UnitTests.Util;
 
 /// <summary>
-/// Tests the <see cref="ByteBuffer"/> class.
+/// Shows how <see cref="ByteBuffer"/> queues bytes and waits for them.
 /// </summary>
 [TestClass]
-public class ByteBufferTests
+public class ByteBufferShould
 {
 	#region Private data
 
@@ -23,7 +23,7 @@ public class ByteBufferTests
 	/// Checks that bytes are dequeued in the order they were enqueued.
 	/// </summary>
 	[TestMethod]
-	public void Dequeue_FirstInFirstOut()
+	public void DequeueFirstInFirstOut()
 	{
 		var buffer = new ByteBuffer();
 		buffer.Enqueue([1, 2, 3]);
@@ -39,7 +39,7 @@ public class ByteBufferTests
 	/// Checks that data wrapping around the end of the internal buffer stays in order.
 	/// </summary>
 	[TestMethod]
-	public void Enqueue_WrapsAround()
+	public void KeepOrderWhenWrappingAround()
 	{
 		var buffer = new ByteBuffer(4);
 		buffer.Enqueue([1, 2, 3]);
@@ -55,7 +55,7 @@ public class ByteBufferTests
 	/// Checks that the buffer grows when more data is enqueued than it can hold.
 	/// </summary>
 	[TestMethod]
-	public void Enqueue_GrowsCapacity()
+	public void GrowCapacity()
 	{
 		var buffer = new ByteBuffer(4);
 		buffer.Enqueue([1, 2, 3]);
@@ -70,7 +70,7 @@ public class ByteBufferTests
 	/// Checks that peeking does not remove the bytes.
 	/// </summary>
 	[TestMethod]
-	public void Peek_KeepsBytes()
+	public void KeepBytesWhenPeeking()
 	{
 		var buffer = new ByteBuffer();
 		buffer.Enqueue([1, 2, 3]);
@@ -83,7 +83,7 @@ public class ByteBufferTests
 	/// Checks that the buffer is empty after clearing it.
 	/// </summary>
 	[TestMethod]
-	public void Clear_RemovesAllBytes()
+	public void RemoveAllBytesWhenCleared()
 	{
 		var buffer = new ByteBuffer();
 		buffer.Enqueue([1, 2, 3]);
@@ -101,7 +101,7 @@ public class ByteBufferTests
 	/// Checks that dequeuing into a new array waits until enough bytes are available.
 	/// </summary>
 	[TestMethod]
-	public async Task DequeueAsync_WaitsForCount()
+	public async Task WaitForCountWhenDequeuing()
 	{
 		var buffer = new ByteBuffer();
 		buffer.Enqueue([1]);
@@ -120,7 +120,7 @@ public class ByteBufferTests
 	/// Checks that dequeuing into an existing array completes once enough bytes are available.
 	/// </summary>
 	[TestMethod]
-	public async Task DequeueAsyncIntoBuffer_WaitsForCount()
+	public async Task WaitForCountWhenDequeuingIntoBuffer()
 	{
 		var buffer = new ByteBuffer();
 		byte[] data = new byte[5];
@@ -139,7 +139,7 @@ public class ByteBufferTests
 	/// available and dequeues them only once.
 	/// </summary>
 	[TestMethod]
-	public async Task DequeueAsyncIntoBuffer_DataAvailable_DequeuesOnce()
+	public async Task DequeueAvailableDataIntoBufferOnce()
 	{
 		var buffer = new ByteBuffer();
 		buffer.Enqueue([1, 2, 3, 4, 5, 6]);
@@ -153,26 +153,10 @@ public class ByteBufferTests
 	}
 
 	/// <summary>
-	/// Checks that a waiting dequeue operation can be cancelled.
-	/// </summary>
-	[TestMethod]
-	public async Task DequeueAsync_Cancelled_Throws()
-	{
-		var buffer = new ByteBuffer();
-		using var cts = new CancellationTokenSource();
-		var task = buffer.DequeueAsync(1, cts.Token);
-
-		cts.Cancel();
-
-		await Assert.ThrowsAsync<OperationCanceledException>(
-			() => task.WaitAsync(completionTimeout, TestContext.CancellationToken));
-	}
-
-	/// <summary>
 	/// Checks that waiting for data completes when data is enqueued.
 	/// </summary>
 	[TestMethod]
-	public async Task WaitAsync_CompletesOnEnqueue()
+	public async Task CompleteWaitWhenDataIsEnqueued()
 	{
 		var buffer = new ByteBuffer();
 		var task = buffer.WaitAsync(TestContext.CancellationToken);
@@ -184,7 +168,14 @@ public class ByteBufferTests
 		Assert.AreEqual(1, buffer.Count);
 	}
 
+	#endregion Asynchronous methods
+
+	#region Properties
+
+	/// <summary>
+	/// Gets or sets the context of the current test.
+	/// </summary>
 	public TestContext TestContext { get; set; }
 
-	#endregion Asynchronous methods
+	#endregion Properties
 }

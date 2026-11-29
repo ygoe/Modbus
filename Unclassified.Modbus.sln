@@ -9,7 +9,7 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ModbusServerDemo", "ModbusS
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Unclassified.Modbus", "Unclassified.Modbus\Unclassified.Modbus.csproj", "{B4BD47DD-CFA6-4ECF-8756-0FB3CA6496BE}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Unclassified.Modbus.Tests", "Unclassified.Modbus.Tests\Unclassified.Modbus.Tests.csproj", "{EB835170-13FC-4FB6-8F6D-640B235C00EF}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Unclassified.Modbus.UnitTests", "Unclassified.Modbus.UnitTests\Unclassified.Modbus.UnitTests.csproj", "{EB835170-13FC-4FB6-8F6D-640B235C00EF}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution

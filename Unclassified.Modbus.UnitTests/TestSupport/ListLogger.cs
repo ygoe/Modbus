@@ -1,6 +1,6 @@
 using Microsoft.Extensions.Logging;
 
-namespace Unclassified.Modbus.Tests.Fakes;
+namespace Unclassified.Modbus.UnitTests.TestSupport;
 
 /// <summary>
 /// A logger that records the level and formatted message of all log entries.

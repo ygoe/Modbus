@@ -1,19 +1,19 @@
 using System.Text;
 using Unclassified.Modbus.Util;
 
-namespace Unclassified.Modbus.Tests.Util;
+namespace Unclassified.Modbus.UnitTests.Util;
 
 /// <summary>
-/// Tests the <see cref="Crc16"/> class.
+/// Shows how <see cref="Crc16"/> computes the CRC-16/MODBUS checksum.
 /// </summary>
 [TestClass]
-public class Crc16Tests
+public class Crc16Should
 {
 	/// <summary>
 	/// Checks the standard check value of the CRC-16/MODBUS algorithm.
 	/// </summary>
 	[TestMethod]
-	public void ComputeChecksum_CheckValue()
+	public void ComputeCheckValue()
 	{
 		byte[] bytes = Encoding.ASCII.GetBytes("123456789");
 
@@ -28,7 +28,7 @@ public class Crc16Tests
 	/// 0xCDC5.
 	/// </remarks>
 	[TestMethod]
-	public void ComputeChecksum_RequestFrames()
+	public void ComputeChecksumOfRequestFrames()
 	{
 		byte[] readHoldingRegisters = [0x01, 0x03, 0x00, 0x00, 0x00, 0x0a];
 		byte[] readInputRegister = [0x01, 0x04, 0x00, 0x00, 0x00, 0x01];
@@ -41,7 +41,7 @@ public class Crc16Tests
 	/// Checks that updating the checksum byte by byte gives the same result.
 	/// </summary>
 	[TestMethod]
-	public void UpdateChecksum_MatchesComputeChecksum()
+	public void UpdateChecksumByteByByte()
 	{
 		byte[] bytes = [0x01, 0x03, 0x00, 0x00, 0x00, 0x0a];
 		ushort crc = 0xffff;

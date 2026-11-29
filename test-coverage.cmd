@@ -4,8 +4,8 @@
 pushd "%~dp0"
 
 :: Run tests
-:: Needs NuGet package "coverlet.collector" in the test project
-dotnet test --collect:"XPlat Code Coverage"
+:: Needs NuGet package "Microsoft.Testing.Extensions.CodeCoverage" in the test project
+dotnet test --project Unclassified.Modbus.UnitTests --coverage --coverage-output-format cobertura --coverage-output coverage.cobertura.xml || goto error
 
 :: Generate report
 dotnet tool install -g dotnet-reportgenerator-globaltool || goto error

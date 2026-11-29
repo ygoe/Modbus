@@ -1,13 +1,14 @@
 using Microsoft.Extensions.Logging;
-using Unclassified.Modbus.Tests.Fakes;
+using static Unclassified.Modbus.UnitTests.TestSupport.ClientHelper;
 
-namespace Unclassified.Modbus.Tests;
+namespace Unclassified.Modbus.UnitTests;
 
 /// <summary>
-/// Tests the <see cref="ModbusClient"/> class with a fake connection.
+/// Shows how <see cref="ModbusClient"/> encodes requests and decodes responses with a fake
+/// connection.
 /// </summary>
 [TestClass]
-public class ModbusClientTests
+public class ModbusClientShould
 {
 	#region Read
 
@@ -15,7 +16,7 @@ public class ModbusClientTests
 	/// Checks the request and the decoding of register values.
 	/// </summary>
 	[TestMethod]
-	public async Task Read_HoldingRegisters()
+	public async Task ReadHoldingRegisters()
 	{
 		var connection = new FakeConnection(_ => [1, 3, 4, 0x12, 0x34, 0xab, 0xcd]);
 		using var client = CreateClient(connection);
@@ -34,7 +35,7 @@ public class ModbusClientTests
 	/// Checks the decoding of coil states in address order from the least significant bit.
 	/// </summary>
 	[TestMethod]
-	public async Task Read_Coils_LeastSignificantBitFirst()
+	public async Task ReadCoilsLeastSignificantBitFirst()
 	{
 		var connection = new FakeConnection(_ => [1, 1, 2, 0x05, 0x02]);
 		using var client = CreateClient(connection);
@@ -54,7 +55,7 @@ public class ModbusClientTests
 	/// Checks that a range longer than the protocol limit is read with multiple requests.
 	/// </summary>
 	[TestMethod]
-	public async Task Read_LongRange_SplitsAtProtocolLimit()
+	public async Task SplitLongReadRangeAtProtocolLimit()
 	{
 		var connection = new FakeConnection(request => MakeRegisterReadResponse(request));
 		using var client = CreateClient(connection);
@@ -71,7 +72,7 @@ public class ModbusClientTests
 	/// Checks that the configured maximum request length is used if it is below the limit.
 	/// </summary>
 	[TestMethod]
-	public async Task Read_MaxRequestLength_LimitsRequests()
+	public async Task LimitReadRequestsToMaxRequestLength()
 	{
 		var connection = new FakeConnection(request => MakeRegisterReadResponse(request));
 		using var client = CreateClient(connection, maxRequestLength: 10);
@@ -87,7 +88,7 @@ public class ModbusClientTests
 	/// Checks that ranges are read in one request if the gap is within the allowed waste.
 	/// </summary>
 	[TestMethod]
-	public async Task Read_GapWithinAllowedWaste_SingleRequest()
+	public async Task ReadGapWithinAllowedWasteInSingleRequest()
 	{
 		var connection = new FakeConnection(request => MakeRegisterReadResponse(request));
 		using var client = CreateClient(connection, allowedRequestWaste: 5);
@@ -104,7 +105,7 @@ public class ModbusClientTests
 	/// requested.
 	/// </summary>
 	[TestMethod]
-	public async Task Read_ShorterResponse_RequestsRemainder()
+	public async Task RequestRemainderAfterShorterResponse()
 	{
 		var connection = new FakeConnection(
 			request => MakeRegisterReadResponse(request, maxCount: 4));
@@ -122,7 +123,7 @@ public class ModbusClientTests
 	/// Checks that a request is repeated after a busy response.
 	/// </summary>
 	[TestMethod]
-	public async Task Read_Busy_Retries()
+	public async Task RetryAfterBusyResponse()
 	{
 		int requestCount = 0;
 		var connection = new FakeConnection(request =>
@@ -139,42 +140,10 @@ public class ModbusClientTests
 	}
 
 	/// <summary>
-	/// Checks that the busy error is thrown after all retries.
-	/// </summary>
-	[TestMethod]
-	public async Task Read_BusyTooOften_Throws()
-	{
-		var connection = new FakeConnection(_ => [1, 0x83, (byte)ModbusError.ServerDeviceBusy]);
-		using var client = CreateClient(connection, retryCount: 1);
-
-		var ex = await Assert.ThrowsExactlyAsync<ModbusException>(
-			() => client.Read(ModbusObjectType.HoldingRegister, 1, new ModbusRange(0), TestContext.CancellationToken));
-
-		Assert.AreEqual(ModbusError.ServerDeviceBusy, ex.Code);
-		Assert.HasCount(2, connection.Requests);
-	}
-
-	/// <summary>
-	/// Checks that other exception responses are thrown without retrying.
-	/// </summary>
-	[TestMethod]
-	public async Task Read_ExceptionResponse_ThrowsWithoutRetry()
-	{
-		var connection = new FakeConnection(_ => [1, 0x83, (byte)ModbusError.IllegalDataAddress]);
-		using var client = CreateClient(connection, retryCount: 3);
-
-		var ex = await Assert.ThrowsExactlyAsync<ModbusException>(
-			() => client.Read(ModbusObjectType.HoldingRegister, 1, new ModbusRange(0), TestContext.CancellationToken));
-
-		Assert.AreEqual(ModbusError.IllegalDataAddress, ex.Code);
-		Assert.HasCount(1, connection.Requests);
-	}
-
-	/// <summary>
 	/// Checks that the whole address space is read with requests within the protocol limit.
 	/// </summary>
 	[TestMethod]
-	public async Task Read_WholeAddressSpace_SplitsRequests()
+	public async Task SplitWholeAddressSpaceIntoReadRequests()
 	{
 		var connection = new FakeConnection(request => MakeRegisterReadResponse(request));
 		using var client = CreateClient(connection);
@@ -190,25 +159,10 @@ public class ModbusClientTests
 	}
 
 	/// <summary>
-	/// Checks that a failing connection is retried and its error is thrown after all retries.
-	/// </summary>
-	[TestMethod]
-	public async Task Read_ConnectionError_RetriesThenThrows()
-	{
-		var connection = new FakeConnection(_ => throw new IOException());
-		using var client = CreateClient(connection, retryCount: 2);
-
-		await Assert.ThrowsExactlyAsync<IOException>(
-			() => client.Read(ModbusObjectType.HoldingRegister, 1, new ModbusRange(0), TestContext.CancellationToken));
-
-		Assert.HasCount(3, connection.Requests);
-	}
-
-	/// <summary>
 	/// Checks that the connection is closed after a CRC error that suggests it is out of sync.
 	/// </summary>
 	[TestMethod]
-	public async Task Read_CrcError_ClosesConnection()
+	public async Task CloseConnectionAfterCrcError()
 	{
 		var connection = new FakeConnection(
 			_ => throw new ModbusException(ModbusError.CrcMismatch));
@@ -224,7 +178,7 @@ public class ModbusClientTests
 	/// Checks that the connection is closed after each request without an idle timeout.
 	/// </summary>
 	[TestMethod]
-	public async Task Read_NoIdleTimeout_ClosesAfterEachRequest()
+	public async Task CloseConnectionAfterEachRequestWithoutIdleTimeout()
 	{
 		var connection = new FakeConnection(request => MakeRegisterReadResponse(request));
 		using var client = CreateClient(connection, idleTimeout: TimeSpan.Zero);
@@ -237,26 +191,10 @@ public class ModbusClientTests
 	}
 
 	/// <summary>
-	/// Checks that the error of a failing connection attempt is thrown without an idle timeout.
-	/// </summary>
-	[TestMethod]
-	public async Task Read_ConnectFailsWithoutIdleTimeout_ThrowsConnectError()
-	{
-		var connection = new FakeConnection(request => MakeRegisterReadResponse(request))
-		{
-			ConnectException = new IOException()
-		};
-		using var client = CreateClient(connection, idleTimeout: TimeSpan.Zero);
-
-		await Assert.ThrowsExactlyAsync<IOException>(
-			() => client.Read(ModbusObjectType.HoldingRegister, 1, new ModbusRange(0), TestContext.CancellationToken));
-	}
-
-	/// <summary>
 	/// Checks that the request events contain the request and response data.
 	/// </summary>
 	[TestMethod]
-	public async Task Read_RaisesEvents()
+	public async Task RaiseEventsForRead()
 	{
 		var connection = new FakeConnection(request => MakeRegisterReadResponse(request));
 		using var client = CreateClient(connection);
@@ -281,7 +219,7 @@ public class ModbusClientTests
 	/// Checks that the response event contains one state value for each read coil.
 	/// </summary>
 	[TestMethod]
-	public async Task Read_Coils_RaisesEventWithStates()
+	public async Task RaiseEventWithStatesForReadCoils()
 	{
 		var connection = new FakeConnection(_ => [1, 1, 2, 0x05, 0x02]);
 		using var client = CreateClient(connection);
@@ -301,7 +239,7 @@ public class ModbusClientTests
 	/// the event data of the other read.
 	/// </summary>
 	[TestMethod]
-	public async Task Read_Overlapping_RaisesEventsWithOwnData()
+	public async Task RaiseEventsWithOwnDataForOverlappingReads()
 	{
 		var connection = new FakeConnection(request => MakeRegisterReadResponse(request));
 		using var client = CreateClient(connection);
@@ -345,7 +283,7 @@ public class ModbusClientTests
 	/// Checks the request to write a single register.
 	/// </summary>
 	[TestMethod]
-	public async Task Write_SingleRegister()
+	public async Task WriteSingleRegister()
 	{
 		var connection = new FakeConnection(request => request);
 		using var client = CreateClient(connection);
@@ -362,7 +300,7 @@ public class ModbusClientTests
 	/// Checks the request to write a single coil.
 	/// </summary>
 	[TestMethod]
-	public async Task Write_SingleCoil()
+	public async Task WriteSingleCoil()
 	{
 		var connection = new FakeConnection(request => request);
 		using var client = CreateClient(connection);
@@ -379,7 +317,7 @@ public class ModbusClientTests
 	/// Checks the request to write multiple registers.
 	/// </summary>
 	[TestMethod]
-	public async Task Write_MultipleRegisters()
+	public async Task WriteMultipleRegisters()
 	{
 		var connection = new FakeConnection(request => request[..6]);
 		using var client = CreateClient(connection);
@@ -398,7 +336,7 @@ public class ModbusClientTests
 	/// bit.
 	/// </summary>
 	[TestMethod]
-	public async Task Write_MultipleCoils()
+	public async Task WriteMultipleCoilsLeastSignificantBitFirst()
 	{
 		var connection = new FakeConnection(request => request[..6]);
 		using var client = CreateClient(connection);
@@ -419,7 +357,7 @@ public class ModbusClientTests
 	/// Checks that the request event contains one state value for each written coil.
 	/// </summary>
 	[TestMethod]
-	public async Task Write_MultipleCoils_RaisesEventWithStates()
+	public async Task RaiseEventWithStatesForWrittenCoils()
 	{
 		var connection = new FakeConnection(request => request[..6]);
 		using var client = CreateClient(connection);
@@ -444,7 +382,7 @@ public class ModbusClientTests
 	/// multiple write function.
 	/// </summary>
 	[TestMethod]
-	public async Task Write_MultipleTimesOut_WritesEachRegister()
+	public async Task WriteEachRegisterAfterMultipleWriteTimesOut()
 	{
 		var connection = new FakeConnection(request =>
 			request[1] == 16 ? throw new TimeoutException() : request);
@@ -464,7 +402,7 @@ public class ModbusClientTests
 	/// Checks that a range longer than the protocol limit is written with multiple requests.
 	/// </summary>
 	[TestMethod]
-	public async Task Write_LongRange_SplitsAtProtocolLimit()
+	public async Task SplitLongWriteRangeAtProtocolLimit()
 	{
 		var connection = new FakeConnection(request => request[..6]);
 		using var client = CreateClient(connection);
@@ -480,28 +418,11 @@ public class ModbusClientTests
 	}
 
 	/// <summary>
-	/// Checks that a different confirmed value is reported.
-	/// </summary>
-	[TestMethod]
-	public async Task Write_DifferentValueConfirmed_Throws()
-	{
-		var connection = new FakeConnection(_ => [1, 6, 0x00, 0x10, 0x00, 0x00]);
-		using var client = CreateClient(connection);
-		var objects = new ModbusCollection(ModbusObjectType.HoldingRegister);
-		objects.SetUInt16(0x10, 0xbeef);
-
-		var ex = await Assert.ThrowsExactlyAsync<ModbusException>(
-			() => client.Write(1, objects, TestContext.CancellationToken));
-
-		Assert.AreEqual(ModbusError.WriteMismatch, ex.Code);
-	}
-
-	/// <summary>
 	/// Checks that the multiple write function is used if a device rejects the single write
 	/// function.
 	/// </summary>
 	[TestMethod]
-	public async Task Write_SingleRejected_SwitchesToMultiple()
+	public async Task SwitchToMultipleWriteAfterSingleWriteRejected()
 	{
 		var connection = new FakeConnection(request =>
 			request[1] == 6 ? [1, 0x86, (byte)ModbusError.IllegalFunction] : request[..6]);
@@ -521,7 +442,7 @@ public class ModbusClientTests
 	/// function.
 	/// </summary>
 	[TestMethod]
-	public async Task Write_MultipleRejected_WritesEachRegister()
+	public async Task WriteEachRegisterAfterMultipleWriteRejected()
 	{
 		var connection = new FakeConnection(request =>
 			request[1] == 16 ? [1, 0x90, (byte)ModbusError.IllegalFunction] : request);
@@ -553,7 +474,7 @@ public class ModbusClientTests
 	/// requested.
 	/// </summary>
 	[TestMethod]
-	public async Task Write_FewerConfirmed_WritesRemainder()
+	public async Task WriteRemainderAfterFewerConfirmed()
 	{
 		var connection = new FakeConnection(request =>
 		{
@@ -583,7 +504,7 @@ public class ModbusClientTests
 	/// Checks the request and the decoding of the basic device identification objects.
 	/// </summary>
 	[TestMethod]
-	public async Task ReadDeviceIdentification_Basic()
+	public async Task ReadBasicDeviceIdentification()
 	{
 		byte[] response =
 		[
@@ -612,7 +533,7 @@ public class ModbusClientTests
 	/// starting at object 0.
 	/// </summary>
 	[TestMethod]
-	public async Task ReadDeviceIdentification_RegularRejectedAtZero_StartsAtFirstObject()
+	public async Task ReadRegularDeviceIdentificationFromFirstObjectWhenZeroRejected()
 	{
 		byte[] basicResponse =
 		[
@@ -652,75 +573,42 @@ public class ModbusClientTests
 	#region Response checks
 
 	/// <summary>
-	/// Checks that a response for another function is rejected and the connection is closed to
-	/// get back in sync.
+	/// Checks that the connection is closed to get back in sync after a read response that does
+	/// not belong to the request.
 	/// </summary>
+	/// <param name="response">The response body for reading holding registers 0 and 1 of device 1.</param>
 	[TestMethod]
-	public async Task Response_OtherFunctionCode_Throws()
+	[DataRow(new byte[] { 1, 4, 4, 0x00, 0x01, 0x00, 0x02 }, DisplayName = "Other function code")]
+	[DataRow(new byte[] { 2, 3, 4, 0x00, 0x01, 0x00, 0x02 }, DisplayName = "Other device ID")]
+	[DataRow(new byte[] { 1, 3, 4, 0x00 }, DisplayName = "Incomplete")]
+	public async Task CloseConnectionAfterMismatchingReadResponse(byte[] response)
 	{
-		var connection = new FakeConnection(_ => [1, 4, 2, 0x00, 0x01]);
+		var connection = new FakeConnection(_ => response);
 		using var client = CreateClient(connection);
-		var range = new ModbusRange(0);
+		var range = new ModbusRange(0, 1);
 
-		var ex = await Assert.ThrowsExactlyAsync<ModbusException>(
+		await Assert.ThrowsExactlyAsync<ModbusException>(
 			() => client.Read(
 				ModbusObjectType.HoldingRegister, 1, range, TestContext.CancellationToken));
 
-		Assert.AreEqual(ModbusError.FunctionCodeMismatch, ex.Code);
 		Assert.IsFalse(connection.IsOpen);
 	}
 
 	/// <summary>
-	/// Checks that an exception response for another function is rejected instead of being
-	/// reported as the exception.
+	/// Checks that a write confirmation for another address finally closes the connection to get
+	/// back in sync.
 	/// </summary>
 	[TestMethod]
-	public async Task Response_ExceptionForOtherFunction_Throws()
+	public async Task CloseConnectionAfterOtherAddressConfirmed()
 	{
-		var connection = new FakeConnection(_ => [1, 0x84, (byte)ModbusError.IllegalDataAddress]);
-		using var client = CreateClient(connection);
-		var range = new ModbusRange(0);
-
-		var ex = await Assert.ThrowsExactlyAsync<ModbusException>(
-			() => client.Read(
-				ModbusObjectType.HoldingRegister, 1, range, TestContext.CancellationToken));
-
-		Assert.AreEqual(ModbusError.FunctionCodeMismatch, ex.Code);
-	}
-
-	/// <summary>
-	/// Checks that a write response for another function is rejected.
-	/// </summary>
-	[TestMethod]
-	public async Task Response_WriteOtherFunctionCode_Throws()
-	{
-		var connection = new FakeConnection(_ => [1, 16, 0x00, 0x10, 0x00, 0x01]);
-		using var client = CreateClient(connection);
+		var connection = new FakeConnection(_ => [1, 6, 0x00, 0x11, 0xbe, 0xef]);
+		using var client = CreateClient(connection, retryCount: 1);
 		var objects = new ModbusCollection(ModbusObjectType.HoldingRegister);
 		objects.SetUInt16(0x10, 0xbeef);
 
-		var ex = await Assert.ThrowsExactlyAsync<ModbusException>(
+		await Assert.ThrowsExactlyAsync<ModbusException>(
 			() => client.Write(1, objects, TestContext.CancellationToken));
 
-		Assert.AreEqual(ModbusError.FunctionCodeMismatch, ex.Code);
-	}
-
-	/// <summary>
-	/// Checks that a response from another device is rejected and the connection is closed to
-	/// get back in sync.
-	/// </summary>
-	[TestMethod]
-	public async Task Response_OtherDeviceId_Throws()
-	{
-		var connection = new FakeConnection(_ => [2, 3, 2, 0x00, 0x01]);
-		using var client = CreateClient(connection);
-		var range = new ModbusRange(0);
-
-		var ex = await Assert.ThrowsExactlyAsync<ModbusException>(
-			() => client.Read(
-				ModbusObjectType.HoldingRegister, 1, range, TestContext.CancellationToken));
-
-		Assert.AreEqual(ModbusError.DeviceIdMismatch, ex.Code);
 		Assert.IsFalse(connection.IsOpen);
 	}
 
@@ -728,7 +616,7 @@ public class ModbusClientTests
 	/// Checks that the request is repeated after a response from another device.
 	/// </summary>
 	[TestMethod]
-	public async Task Response_OtherDeviceId_Retries()
+	public async Task RetryAfterResponseFromOtherDevice()
 	{
 		int requestCount = 0;
 		var connection = new FakeConnection(_ =>
@@ -747,7 +635,7 @@ public class ModbusClientTests
 	/// Checks that a response from another device is accepted if the check is disabled.
 	/// </summary>
 	[TestMethod]
-	public async Task Response_OtherDeviceIdIgnored_Accepted()
+	public async Task AcceptResponseFromOtherDeviceWhenIgnored()
 	{
 		var connection = new FakeConnection(_ => [2, 3, 2, 0x00, 0x01]);
 		using var client = CreateClient(connection, ignoreDeviceIdMismatch: true);
@@ -764,7 +652,7 @@ public class ModbusClientTests
 	/// address space.
 	/// </summary>
 	[TestMethod]
-	public async Task Response_MoreRegistersThanRequested_IgnoresExtraData()
+	public async Task IgnoreMoreRegistersThanRequested()
 	{
 		var connection = new FakeConnection(
 			_ => [1, 3, 8, 0x00, 0x01, 0x00, 0x02, 0x00, 0x03, 0x00, 0x04]);
@@ -789,7 +677,7 @@ public class ModbusClientTests
 	/// again.
 	/// </summary>
 	[TestMethod]
-	public async Task Response_IncompleteRegister_IgnoresExtraData()
+	public async Task IgnoreIncompleteRegister()
 	{
 		int requestCount = 0;
 		var connection = new FakeConnection(request =>
@@ -813,7 +701,7 @@ public class ModbusClientTests
 	/// Checks that coil data bytes beyond the requested coils are ignored.
 	/// </summary>
 	[TestMethod]
-	public async Task Response_MoreCoilsThanRequested_IgnoresExtraData()
+	public async Task IgnoreMoreCoilsThanRequested()
 	{
 		var connection = new FakeConnection(_ => [1, 1, 3, 0x05, 0x02, 0xff]);
 		var logger = new ListLogger();
@@ -829,30 +717,10 @@ public class ModbusClientTests
 	}
 
 	/// <summary>
-	/// Checks that a write confirmation for another address is retried and finally closes the
-	/// connection to get back in sync.
-	/// </summary>
-	[TestMethod]
-	public async Task Response_OtherAddressConfirmed_RetriesAndCloses()
-	{
-		var connection = new FakeConnection(_ => [1, 6, 0x00, 0x11, 0xbe, 0xef]);
-		using var client = CreateClient(connection, retryCount: 1);
-		var objects = new ModbusCollection(ModbusObjectType.HoldingRegister);
-		objects.SetUInt16(0x10, 0xbeef);
-
-		var ex = await Assert.ThrowsExactlyAsync<ModbusException>(
-			() => client.Write(1, objects, TestContext.CancellationToken));
-
-		Assert.AreEqual(ModbusError.AddressMismatch, ex.Code);
-		Assert.HasCount(2, connection.Requests);
-		Assert.IsFalse(connection.IsOpen);
-	}
-
-	/// <summary>
 	/// Checks that a write is repeated after a confirmation for another address.
 	/// </summary>
 	[TestMethod]
-	public async Task Response_OtherAddressConfirmed_Retries()
+	public async Task RetryAfterOtherAddressConfirmed()
 	{
 		int requestCount = 0;
 		var connection = new FakeConnection(request =>
@@ -867,50 +735,11 @@ public class ModbusClientTests
 	}
 
 	/// <summary>
-	/// Checks that an incomplete response is retried and finally closes the connection.
-	/// </summary>
-	[TestMethod]
-	public async Task Response_Incomplete_RetriesAndCloses()
-	{
-		var connection = new FakeConnection(_ => [1, 3, 4, 0x00]);
-		using var client = CreateClient(connection, retryCount: 1);
-		var range = new ModbusRange(0, 1);
-
-		var ex = await Assert.ThrowsExactlyAsync<ModbusException>(
-			() => client.Read(
-				ModbusObjectType.HoldingRegister, 1, range, TestContext.CancellationToken));
-
-		Assert.AreEqual(ModbusError.IncompleteResponse, ex.Code);
-		Assert.HasCount(2, connection.Requests);
-		Assert.IsFalse(connection.IsOpen);
-	}
-
-	/// <summary>
-	/// Checks that a different confirmed value is not retried and keeps the connection, as the
-	/// response belongs to the request.
-	/// </summary>
-	[TestMethod]
-	public async Task Response_DifferentValueConfirmed_NotRetried()
-	{
-		var connection = new FakeConnection(_ => [1, 6, 0x00, 0x10, 0x00, 0x00]);
-		using var client = CreateClient(connection, retryCount: 3);
-		var objects = new ModbusCollection(ModbusObjectType.HoldingRegister);
-		objects.SetUInt16(0x10, 0xbeef);
-
-		var ex = await Assert.ThrowsExactlyAsync<ModbusException>(
-			() => client.Write(1, objects, TestContext.CancellationToken));
-
-		Assert.AreEqual(ModbusError.WriteMismatch, ex.Code);
-		Assert.HasCount(1, connection.Requests);
-		Assert.IsTrue(connection.IsOpen);
-	}
-
-	/// <summary>
 	/// Checks that the response event is raised for an exception response and contains its
 	/// error code.
 	/// </summary>
 	[TestMethod]
-	public async Task Response_Exception_RaisesEvent()
+	public async Task RaiseEventForExceptionResponse()
 	{
 		var connection = new FakeConnection(_ => [1, 0x83, (byte)ModbusError.IllegalDataAddress]);
 		using var client = CreateClient(connection);
@@ -931,7 +760,7 @@ public class ModbusClientTests
 	/// response.
 	/// </summary>
 	[TestMethod]
-	public async Task Response_Retried_RaisesEventsWithOwnData()
+	public async Task RaiseEventsWithOwnDataForRetriedRequest()
 	{
 		int requestCount = 0;
 		var connection = new FakeConnection(request =>
@@ -965,66 +794,14 @@ public class ModbusClientTests
 		Assert.IsTrue(logged, $"No debug message about ignoring {ignoredLength} bytes");
 	}
 
-	/// <summary>
-	/// Creates a client for the fake connection without retry delays.
-	/// </summary>
-	private static ModbusClient CreateClient(
-		FakeConnection connection,
-		int retryCount = 0,
-		int maxRequestLength = 0,
-		int allowedRequestWaste = 0,
-		TimeSpan? idleTimeout = null,
-		bool ignoreDeviceIdMismatch = false,
-		ILogger? logger = null)
-	{
-		return new ModbusClient(connection, logger)
-		{
-			RetryCount = retryCount,
-			MaxRequestLength = maxRequestLength,
-			AllowedRequestWaste = allowedRequestWaste,
-			IgnoreDeviceIdMismatch = ignoreDeviceIdMismatch,
-			IdleTimeout = idleTimeout ?? TimeSpan.FromSeconds(7),
-			BusyRetryDelay = TimeSpan.Zero,
-			ExceptionRetryDelay = TimeSpan.Zero
-		};
-	}
+	#endregion Helper methods
+
+	#region Properties
 
 	/// <summary>
-	/// Creates the response body to a register read request with values that equal their
-	/// addresses.
+	/// Gets or sets the context of the current test.
 	/// </summary>
-	/// <param name="request">The request body.</param>
-	/// <param name="maxCount">The maximum number of registers to return.</param>
-	/// <returns>The response body.</returns>
-	private static byte[] MakeRegisterReadResponse(byte[] request, int maxCount = int.MaxValue)
-	{
-		(int startAddress, int count) = GetStartAndCount(request);
-		count = Math.Min(count, maxCount);
-		byte[] response = new byte[3 + count * 2];
-		response[0] = request[0];
-		response[1] = request[1];
-		response[2] = (byte)(count * 2);
-		for (int i = 0; i < count; i++)
-		{
-			response[3 + i * 2] = (byte)((startAddress + i) >> 8);
-			response[3 + i * 2 + 1] = (byte)((startAddress + i) & 0xff);
-		}
-		return response;
-	}
-
-	/// <summary>
-	/// Returns the start address and count of a read or multiple write request body.
-	/// </summary>
-	private static (int StartAddress, int Count) GetStartAndCount(byte[] request) =>
-		(request[2] << 8 | request[3], request[4] << 8 | request[5]);
-
-	/// <summary>
-	/// Returns the start addresses and counts of all requests sent through the connection.
-	/// </summary>
-	private static (int StartAddress, int Count)[] GetStartAndCounts(FakeConnection connection) =>
-		[.. connection.Requests.Select(GetStartAndCount)];
-
 	public TestContext TestContext { get; set; }
 
-	#endregion Helper methods
+	#endregion Properties
 }

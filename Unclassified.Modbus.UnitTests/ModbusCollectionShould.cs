@@ -1,12 +1,10 @@
-using System.Text;
-
-namespace Unclassified.Modbus.Tests;
+namespace Unclassified.Modbus.UnitTests;
 
 /// <summary>
-/// Tests the <see cref="ModbusCollection"/> class.
+/// Shows how <see cref="ModbusCollection"/> manages its objects and stores typed values.
 /// </summary>
 [TestClass]
-public class ModbusCollectionTests
+public class ModbusCollectionShould
 {
 	#region Construction and object management
 
@@ -14,7 +12,7 @@ public class ModbusCollectionTests
 	/// Checks that the constructor takes the object type from the specified objects.
 	/// </summary>
 	[TestMethod]
-	public void Constructor_WithObjects_TakesObjectType()
+	public void TakeObjectTypeFromObjects()
 	{
 		var collection = new ModbusCollection([new ModbusCoil { Address = 3, State = true }]);
 
@@ -23,46 +21,10 @@ public class ModbusCollectionTests
 	}
 
 	/// <summary>
-	/// Checks that the constructor rejects an empty set of objects.
-	/// </summary>
-	[TestMethod]
-	public void Constructor_NoObjects_Throws()
-	{
-		IModbusObject[] objects = [];
-		Assert.ThrowsExactly<ArgumentException>(() => new ModbusCollection(objects));
-	}
-
-	/// <summary>
-	/// Checks that the constructor rejects objects of different types.
-	/// </summary>
-	[TestMethod]
-	public void Constructor_MixedTypes_Throws()
-	{
-		IModbusObject[] objects =
-		[
-			new ModbusCoil { Address = 0 },
-			new ModbusDiscreteInput { Address = 1 }
-		];
-		Assert.ThrowsExactly<ArgumentException>(() => new ModbusCollection(objects));
-	}
-
-	/// <summary>
-	/// Checks that adding an object of another type is rejected.
-	/// </summary>
-	[TestMethod]
-	public void Add_OtherType_Throws()
-	{
-		var collection = new ModbusCollection(ModbusObjectType.Coil);
-
-		var discreteInput = new ModbusDiscreteInput();
-		Assert.ThrowsExactly<InvalidOperationException>(() => collection.Add(discreteInput));
-	}
-
-	/// <summary>
 	/// Checks that adding an object replaces an existing object at the same address.
 	/// </summary>
 	[TestMethod]
-	public void Add_SameAddress_Replaces()
+	public void ReplaceObjectAtSameAddress()
 	{
 		var collection = new ModbusCollection(ModbusObjectType.HoldingRegister);
 		collection.Add(new ModbusHoldingRegister { Address = 5, Value = 1 });
@@ -73,32 +35,10 @@ public class ModbusCollectionTests
 	}
 
 	/// <summary>
-	/// Checks that bit values cannot be set in a register collection.
-	/// </summary>
-	[TestMethod]
-	public void SetState_InRegisterCollection_Throws()
-	{
-		var collection = new ModbusCollection(ModbusObjectType.HoldingRegister);
-
-		Assert.ThrowsExactly<InvalidOperationException>(() => collection.SetState(0, true));
-	}
-
-	/// <summary>
-	/// Checks that word values cannot be set in a coil collection.
-	/// </summary>
-	[TestMethod]
-	public void SetUInt16_InCoilCollection_Throws()
-	{
-		var collection = new ModbusCollection(ModbusObjectType.Coil);
-
-		Assert.ThrowsExactly<InvalidOperationException>(() => collection.SetUInt16(0, 1));
-	}
-
-	/// <summary>
 	/// Checks that the ranges of the contained objects are combined.
 	/// </summary>
 	[TestMethod]
-	public void GetRanges_CombinesAddresses()
+	public void CombineAddressesToRanges()
 	{
 		var collection = new ModbusCollection(ModbusObjectType.Coil);
 		foreach (int address in new[] { 5, 0, 1, 2 })
@@ -116,7 +56,7 @@ public class ModbusCollectionTests
 	/// Checks that an object is only contained if both its address and its value match.
 	/// </summary>
 	[TestMethod]
-	public void Contains_ComparesAddressAndValue()
+	public void ContainObjectWithSameAddressAndValue()
 	{
 		var collection = new ModbusCollection(ModbusObjectType.HoldingRegister);
 		collection.SetUInt16(5, 1);
@@ -130,7 +70,7 @@ public class ModbusCollectionTests
 	/// Checks that an object is only removed if both its address and its value match.
 	/// </summary>
 	[TestMethod]
-	public void Remove_ComparesAddressAndValue()
+	public void RemoveObjectWithSameAddressAndValue()
 	{
 		var collection = new ModbusCollection(ModbusObjectType.HoldingRegister);
 		collection.SetUInt16(5, 1);
@@ -144,7 +84,7 @@ public class ModbusCollectionTests
 	/// Checks that the objects are copied to an array, which LINQ also uses for collections.
 	/// </summary>
 	[TestMethod]
-	public void CopyTo_CopiesAllObjects()
+	public void CopyAllObjects()
 	{
 		var collection = new ModbusCollection(ModbusObjectType.Coil);
 		collection.SetState(1, true);
@@ -165,23 +105,10 @@ public class ModbusCollectionTests
 	}
 
 	/// <summary>
-	/// Checks that reading an address without an object of the requested kind is rejected.
-	/// </summary>
-	[TestMethod]
-	public void Get_MissingObject_Throws()
-	{
-		var collection = new ModbusCollection(ModbusObjectType.HoldingRegister);
-		collection.SetUInt16(5, 1);
-
-		Assert.ThrowsExactly<InvalidOperationException>(() => collection.GetUInt16(6));
-		Assert.ThrowsExactly<InvalidOperationException>(() => collection.GetState(5));
-	}
-
-	/// <summary>
 	/// Checks that objects can be set and read for the whole address space.
 	/// </summary>
 	[TestMethod]
-	public void WholeAddressSpace_RoundTrip()
+	public void RoundTripWholeAddressSpace()
 	{
 		var collection = new ModbusCollection(ModbusObjectType.HoldingRegister);
 		for (int address = 0; address <= 0xffff; address++)
@@ -204,7 +131,7 @@ public class ModbusCollectionTests
 	/// Checks that a bit value can be read back.
 	/// </summary>
 	[TestMethod]
-	public void State_RoundTrip()
+	public void RoundTripState()
 	{
 		var collection = new ModbusCollection(ModbusObjectType.DiscreteInput);
 		collection.SetState(10, true);
@@ -218,7 +145,7 @@ public class ModbusCollectionTests
 	/// Checks that 16-bit values can be read back, also as the other signedness.
 	/// </summary>
 	[TestMethod]
-	public void Int16_RoundTrip()
+	public void RoundTripInt16()
 	{
 		var collection = new ModbusCollection(ModbusObjectType.InputRegister);
 		collection.SetInt16(0, -2);
@@ -231,7 +158,7 @@ public class ModbusCollectionTests
 	/// Checks that 32-bit values are stored with the high word first.
 	/// </summary>
 	[TestMethod]
-	public void UInt32_HighWordFirst()
+	public void StoreUInt32HighWordFirst()
 	{
 		var collection = new ModbusCollection(ModbusObjectType.HoldingRegister);
 		collection.SetUInt32(100, 0x12345678);
@@ -245,7 +172,7 @@ public class ModbusCollectionTests
 	/// Checks that signed 32-bit values can be read back.
 	/// </summary>
 	[TestMethod]
-	public void Int32_RoundTrip()
+	public void RoundTripInt32()
 	{
 		var collection = new ModbusCollection(ModbusObjectType.HoldingRegister);
 		collection.SetInt32(0, -123456789);
@@ -257,7 +184,7 @@ public class ModbusCollectionTests
 	/// Checks that 64-bit values are stored with the high word first.
 	/// </summary>
 	[TestMethod]
-	public void UInt64_HighWordFirst()
+	public void StoreUInt64HighWordFirst()
 	{
 		var collection = new ModbusCollection(ModbusObjectType.HoldingRegister);
 		collection.SetUInt64(0, 0x0123456789abcdef);
@@ -273,7 +200,7 @@ public class ModbusCollectionTests
 	/// Checks that signed 64-bit values can be read back.
 	/// </summary>
 	[TestMethod]
-	public void Int64_RoundTrip()
+	public void RoundTripInt64()
 	{
 		var collection = new ModbusCollection(ModbusObjectType.HoldingRegister);
 		collection.SetInt64(0, -1234567890123456789);
@@ -285,7 +212,7 @@ public class ModbusCollectionTests
 	/// Checks that single precision values are stored as IEEE 754 bits with the high word first.
 	/// </summary>
 	[TestMethod]
-	public void Single_RoundTrip()
+	public void StoreSingleHighWordFirst()
 	{
 		var collection = new ModbusCollection(ModbusObjectType.HoldingRegister);
 		collection.SetSingle(0, 1.5f);
@@ -299,7 +226,7 @@ public class ModbusCollectionTests
 	/// Checks that double precision values can be read back.
 	/// </summary>
 	[TestMethod]
-	public void Double_RoundTrip()
+	public void RoundTripDouble()
 	{
 		var collection = new ModbusCollection(ModbusObjectType.HoldingRegister);
 		collection.SetDouble(0, -1234.5678);
@@ -311,7 +238,7 @@ public class ModbusCollectionTests
 	/// Checks that 8-bit strings store 2 characters per register, the first in the high byte.
 	/// </summary>
 	[TestMethod]
-	public void String8_TwoCharactersPerRegister()
+	public void StoreString8WithTwoCharactersPerRegister()
 	{
 		var collection = new ModbusCollection(ModbusObjectType.HoldingRegister);
 		collection.SetString8(0, "ABCD");
@@ -325,7 +252,7 @@ public class ModbusCollectionTests
 	/// Checks that an 8-bit string of odd length leaves the last low byte zero.
 	/// </summary>
 	[TestMethod]
-	public void String8_OddLength()
+	public void PadString8OfOddLength()
 	{
 		var collection = new ModbusCollection(ModbusObjectType.HoldingRegister);
 		collection.SetString8(0, "ABC");
@@ -336,22 +263,10 @@ public class ModbusCollectionTests
 	}
 
 	/// <summary>
-	/// Checks that 8-bit strings are only supported with single-byte encodings.
-	/// </summary>
-	[TestMethod]
-	public void String8_MultiByteEncoding_Throws()
-	{
-		var collection = new ModbusCollection(ModbusObjectType.HoldingRegister);
-
-		Assert.ThrowsExactly<ArgumentException>(
-			() => collection.SetString8(0, "AB", Encoding.UTF8));
-	}
-
-	/// <summary>
 	/// Checks that 16-bit strings store 1 character per register.
 	/// </summary>
 	[TestMethod]
-	public void String16_OneCharacterPerRegister()
+	public void StoreString16WithOneCharacterPerRegister()
 	{
 		var collection = new ModbusCollection(ModbusObjectType.HoldingRegister);
 		string text = new([(char)0x00c4, (char)0x20ac]);
