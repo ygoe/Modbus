@@ -186,7 +186,8 @@ internal class ByteBuffer
 		{
 			int count = Count;
 			if (capacity < count)
-				throw new ArgumentOutOfRangeException(nameof(capacity), "The capacity is too small to hold the current buffer content.");
+				throw new ArgumentOutOfRangeException(
+					nameof(capacity), "The capacity is too small to hold the current buffer content.");
 
 			if (capacity != buffer.Length)
 			{
@@ -231,7 +232,7 @@ internal class ByteBuffer
 	/// <param name="segment">The bytes to add to the buffer.</param>
 	public void Enqueue(ArraySegment<byte> segment)
 	{
-		Enqueue(segment.Array ?? throw new ArgumentException("segment.Array is null"), segment.Offset, segment.Count);
+		Enqueue(segment.Array ?? throw new ArgumentException("segment.Array is null."), segment.Offset, segment.Count);
 	}
 
 	/// <summary>

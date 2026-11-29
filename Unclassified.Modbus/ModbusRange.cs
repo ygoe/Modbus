@@ -25,7 +25,8 @@ public readonly struct ModbusRange
 	public ModbusRange(ushort startAddress, ushort endAddress)
 	{
 		if (endAddress < startAddress)
-			throw new ArgumentException($"The end address ({endAddress}) must not be smaller than the start address ({startAddress}).");
+			throw new ArgumentException(
+				$"The end address ({endAddress}) must not be smaller than the start address ({startAddress}).");
 
 		StartAddress = startAddress;
 		EndAddress = endAddress;

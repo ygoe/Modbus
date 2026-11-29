@@ -22,7 +22,7 @@ public class Program
 	/// <item>
 	/// -log level<br/>
 	/// level: trace|debug|info|warn|error|critical|none (case-insensitive, can be abbreviated to
-	/// first character), default is info
+	///   first character), default is info
 	/// </item>
 	/// </list>
 	/// </remarks>

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Microsoft.Extensions.Logging;
 using Unclassified.Modbus.Util;
 
@@ -91,7 +92,10 @@ public class ModbusRequestHandler
 						responseBody,
 						cancellationToken).NoSync();
 				default:
-					logger?.LogDebug("Unsupported function code {FunctionCode} for device {DeviceId}", (int)functionCode, deviceId);
+					logger?.LogDebug(
+						"Unsupported function code {FunctionCode} for device {DeviceId}",
+						(int)functionCode,
+						deviceId);
 					return MakeExceptionResponse(
 						deviceId,
 						functionCode,
@@ -101,13 +105,23 @@ public class ModbusRequestHandler
 		}
 		catch (ModbusException ex) when ((int)ex.Code is > 0 and <= 0xff)
 		{
-			logger?.LogDebug("Responding to {FunctionCode} for device {DeviceId} with exception {ErrorCode}: {Message}", functionCode, deviceId, ex.Code, ex.Message);
+			logger?.LogDebug(
+				"Responding to {FunctionCode} for device {DeviceId} with exception {ErrorCode}: {Message}",
+				functionCode,
+				deviceId,
+				ex.Code,
+				ex.Message);
 			return MakeExceptionResponse(deviceId, functionCode, ex.Code, responseBody);
 		}
 		catch (Exception ex) when (
 			ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
 		{
-			logger?.LogError(ex, "Error handling {FunctionCode} for device {DeviceId}: {Message}", functionCode, deviceId, ex.Message);
+			logger?.LogError(
+				ex,
+				"Error handling {FunctionCode} for device {DeviceId}: {Message}",
+				functionCode,
+				deviceId,
+				ex.Message);
 			return MakeExceptionResponse(
 				deviceId,
 				functionCode,
@@ -128,7 +142,9 @@ public class ModbusRequestHandler
 		CancellationToken cancellationToken)
 	{
 		if (requestBody.Length < 6)
-			throw new ModbusException(ModbusError.IllegalDataValue, $"Request is too short: {requestBody.Length} bytes starting at device ID");
+			throw new ModbusException(
+				ModbusError.IllegalDataValue,
+				$"Request is too short: {requestBody.Length} bytes starting at device ID.");
 		int startAddress = requestBody.Span[2] << 8 | requestBody.Span[3];
 		int count = requestBody.Span[4] << 8 | requestBody.Span[5];
 
@@ -138,14 +154,18 @@ public class ModbusRequestHandler
 			FunctionCode.ReadDiscreteInputs => ModbusObjectType.DiscreteInput,
 			FunctionCode.ReadHoldingRegisters => ModbusObjectType.HoldingRegister,
 			FunctionCode.ReadInputRegisters => ModbusObjectType.InputRegister,
-			_ => throw new InvalidOperationException("Invalid function code.")   // Should never happen
+			_ => throw new UnreachableException()
 		};
 		bool isBitType = objectType is ModbusObjectType.Coil or ModbusObjectType.DiscreteInput;
 		int maxCount = ModbusRange.GetMaxReadLength(objectType);
 		if (count < 1 || count > maxCount)
-			throw new ModbusException(ModbusError.IllegalDataValue, $"Requested count ({count}) is not in the valid range 1-{maxCount}.");
+			throw new ModbusException(
+				ModbusError.IllegalDataValue,
+				$"Requested count ({count}) is not in the valid range 1-{maxCount}.");
 		if (startAddress + count > 0x10000)
-			throw new ModbusException(ModbusError.IllegalDataAddress, "Requested range exceeds the address space.");
+			throw new ModbusException(
+				ModbusError.IllegalDataAddress,
+				"Requested range exceeds the address space.");
 
 		var range = new ModbusRange((ushort)startAddress, (ushort)(startAddress + count - 1));
 		var objects = new ModbusCollection(objectType);
@@ -161,7 +181,8 @@ public class ModbusRequestHandler
 		span[1] = (byte)functionCode;
 		if (isBitType)
 		{
-			// State bits are written in address order from least to most significant bit, one byte after the other
+			// State bits are written in address order from least to most significant bit,
+			// one byte after the other
 			int byteCount = (count + 7) / 8;
 			span.Slice(3, byteCount).Clear();
 			for (int i = 0; i < count; i++)
@@ -200,7 +221,9 @@ public class ModbusRequestHandler
 		CancellationToken cancellationToken)
 	{
 		if (requestBody.Length < 6)
-			throw new ModbusException(ModbusError.IllegalDataValue, $"Request is too short: {requestBody.Length} bytes starting at device ID");
+			throw new ModbusException(
+				ModbusError.IllegalDataValue,
+				$"Request is too short: {requestBody.Length} bytes starting at device ID.");
 		ushort address = (ushort)(requestBody.Span[2] << 8 | requestBody.Span[3]);
 		ushort value = (ushort)(requestBody.Span[4] << 8 | requestBody.Span[5]);
 
@@ -208,7 +231,9 @@ public class ModbusRequestHandler
 		if (functionCode == FunctionCode.WriteCoil)
 		{
 			if (value != 0x0000 && value != 0xff00)
-				throw new ModbusException(ModbusError.IllegalDataValue, $"Invalid coil value: 0x{value:x4}");
+				throw new ModbusException(
+					ModbusError.IllegalDataValue,
+					$"Invalid coil value 0x{value:x4}.");
 			objects = new ModbusCollection(ModbusObjectType.Coil);
 			objects.SetState(address, value != 0);
 		}
@@ -237,7 +262,9 @@ public class ModbusRequestHandler
 		CancellationToken cancellationToken)
 	{
 		if (requestBody.Length < 7)
-			throw new ModbusException(ModbusError.IllegalDataValue, $"Request is too short: {requestBody.Length} bytes starting at device ID");
+			throw new ModbusException(
+				ModbusError.IllegalDataValue,
+				$"Request is too short: {requestBody.Length} bytes starting at device ID.");
 		int startAddress = requestBody.Span[2] << 8 | requestBody.Span[3];
 		int count = requestBody.Span[4] << 8 | requestBody.Span[5];
 		int byteCount = requestBody.Span[6];
@@ -246,14 +273,22 @@ public class ModbusRequestHandler
 		var objectType = isCoil ? ModbusObjectType.Coil : ModbusObjectType.HoldingRegister;
 		int maxCount = ModbusRange.GetMaxWriteLength(objectType);
 		if (count < 1 || count > maxCount)
-			throw new ModbusException(ModbusError.IllegalDataValue, $"Requested count ({count}) is not in the valid range 1-{maxCount}.");
+			throw new ModbusException(
+				ModbusError.IllegalDataValue,
+				$"Requested count ({count}) is not in the valid range 1-{maxCount}.");
 		int expectedByteCount = isCoil ? (count + 7) / 8 : count * 2;
 		if (byteCount != expectedByteCount)
-			throw new ModbusException(ModbusError.IllegalDataValue, $"Byte count ({byteCount}) does not match the requested count ({count}).");
+			throw new ModbusException(
+				ModbusError.IllegalDataValue,
+				$"Byte count ({byteCount}) does not match the requested count ({count}).");
 		if (requestBody.Length < 7 + byteCount)
-			throw new ModbusException(ModbusError.IllegalDataValue, $"Request data ends unexpectedly after {requestBody.Length - 7} instead of {byteCount} bytes.");
+			throw new ModbusException(
+				ModbusError.IllegalDataValue,
+				$"Request data ends unexpectedly after {requestBody.Length - 7} instead of {byteCount} bytes.");
 		if (startAddress + count > 0x10000)
-			throw new ModbusException(ModbusError.IllegalDataAddress, "Requested range exceeds the address space.");
+			throw new ModbusException(
+				ModbusError.IllegalDataAddress,
+				"Requested range exceeds the address space.");
 
 		var objects = DecodeWriteData(isCoil, startAddress, count, requestBody.Span[7..]);
 		var range = new ModbusRange((ushort)startAddress, (ushort)(startAddress + count - 1));
@@ -355,7 +390,8 @@ public class ModbusRequestHandler
 		ModbusCollection objects;
 		if (isCoil)
 		{
-			// State bits are read in address order from least to most significant bit, one byte after the other
+			// State bits are read in address order from least to most significant bit,
+			// one byte after the other
 			objects = new ModbusCollection(ModbusObjectType.Coil);
 			for (int i = 0; i < count; i++)
 			{

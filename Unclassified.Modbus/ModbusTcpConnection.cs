@@ -234,7 +234,8 @@ internal class ModbusTcpConnection : IModbusConnection
 			// We need to close the stream manually or more trouble is coming that way...
 			stream.Close();
 			logger?.LogWarning("Connection closed by remote request");
-			throw new IOException($"The network stream was closed unexpectedly by the Modbus server while waiting for a response, got {bufferUsed} bytes so far.");
+			throw new IOException(
+				$"The network stream was closed unexpectedly by the Modbus server while waiting for a response, got {bufferUsed} bytes so far.");
 		}
 		bufferUsed += readBytes;
 		if (logger?.IsEnabled(LogLevel.Trace) == true)

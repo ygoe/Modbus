@@ -240,12 +240,14 @@ public class Program
 	/// <item>
 	/// -serial serialport[@baudrate[parity[stopbits]]]<br/>
 	/// baudrate: default is 19200<br/>
-	/// parity: none|even|odd|mark|space (case-insensitive, can be abbreviated to first character), default is even<br/>
+	/// parity: none|even|odd|mark|space (case-insensitive, can be abbreviated to first character),
+	///   default is even<br/>
 	/// stopbits: 0|1|1.5|2, default depends on parity (1 or 2)
 	/// </item>
 	/// <item>
 	/// -log level<br/>
-	/// level: trace|debug|info|warn|error|critical|none (case-insensitive, can be abbreviated to first character), default is none
+	/// level: trace|debug|info|warn|error|critical|none (case-insensitive, can be abbreviated to
+	///   first character), default is none
 	/// </item>
 	/// <item>
 	/// -monitor
@@ -267,11 +269,13 @@ public class Program
 
 				if ((match = Regex.Match(args[i], @"^(\S+?):(\d+)$")).Success)
 				{
-					connectionFactory = new ModbusTcpConnectionFactory(match.Groups[1].Value, int.Parse(match.Groups[2].Value), false);
+					connectionFactory = new ModbusTcpConnectionFactory(
+						match.Groups[1].Value, int.Parse(match.Groups[2].Value), false);
 				}
 				else if ((match = Regex.Match(args[i], @"^(\S+?)$")).Success)
 				{
-					connectionFactory = new ModbusTcpConnectionFactory(match.Groups[1].Value, 502, false);
+					connectionFactory = new ModbusTcpConnectionFactory(
+						match.Groups[1].Value, 502, false);
 				}
 				else
 				{
@@ -307,16 +311,19 @@ public class Program
 							"2" => StopBits.Two,
 							_ => throw new ArgumentException("Invalid serial stop bits argument: " + match.Groups[4].Value)
 						};
-						connectionFactory = new ModbusSerialConnectionFactory(match.Groups[1].Value, int.Parse(match.Groups[2].Value), parity, stopBitsOverride);
+						connectionFactory = new ModbusSerialConnectionFactory(
+							match.Groups[1].Value, int.Parse(match.Groups[2].Value), parity, stopBitsOverride);
 					}
 					else
 					{
-						connectionFactory = new ModbusSerialConnectionFactory(match.Groups[1].Value, int.Parse(match.Groups[2].Value), parity);
+						connectionFactory = new ModbusSerialConnectionFactory(
+							match.Groups[1].Value, int.Parse(match.Groups[2].Value), parity);
 					}
 				}
 				else if ((match = Regex.Match(args[i], @"^([^@]+?)@(\d+)$")).Success)
 				{
-					connectionFactory = new ModbusSerialConnectionFactory(match.Groups[1].Value, int.Parse(match.Groups[2].Value));
+					connectionFactory = new ModbusSerialConnectionFactory(
+						match.Groups[1].Value, int.Parse(match.Groups[2].Value));
 				}
 				else if ((match = Regex.Match(args[i], @"^([^@]+?)$")).Success)
 				{
@@ -379,7 +386,8 @@ public class Program
 	/// <summary>
 	/// Parses an interactive command that the user has entered.
 	/// </summary>
-	private static async Task<bool> ParseCommand(string line, ModbusClient client, CancellationToken cancellationToken)
+	private static async Task<bool> ParseCommand(
+		string line, ModbusClient client, CancellationToken cancellationToken)
 	{
 		Match match;
 

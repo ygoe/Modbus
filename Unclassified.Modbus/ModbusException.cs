@@ -59,17 +59,17 @@ public class ModbusException : Exception
 		ModbusError.None => "No error.",
 
 		// Modbus exception codes
-		ModbusError.IllegalFunction => "The function code received in the query is not recognized or allowed by the server. (Illegal function)",
-		ModbusError.IllegalDataAddress => "The data address of some or all the required objects are not allowed or do not exist in the server. (Illegal data address)",
-		ModbusError.IllegalDataValue => "The value is not accepted by the server. (Illegal data value)",
-		ModbusError.ServerDeviceFailure => "An unrecoverable error occurred while the server was attempting to perform the requested action. (Server device failure)",
-		ModbusError.Acknowledge => "The server has accepted the request and is processing it, but a long duration of time is required. (Acknowledge)",
-		ModbusError.ServerDeviceBusy => "The server is engaged in processing a long-duration command. The client should retry later. (Server device busy)",
-		ModbusError.NegativeAcknowledge => "The server cannot perform the programming functions. The client should request diagnostic or error information from the server. (Negative acknowledge)",
-		ModbusError.MemoryParityError => "The server detected a parity error in its memory. The client can retry the request, but service may be required on the server device. (Memory parity error)",
+		ModbusError.IllegalFunction => "Illegal function: The function code received in the query is not recognized or allowed by the server.",
+		ModbusError.IllegalDataAddress => "Illegal data address: The data address of some or all the required objects are not allowed or do not exist in the server.",
+		ModbusError.IllegalDataValue => "Illegal data value: The value is not accepted by the server.",
+		ModbusError.ServerDeviceFailure => "Server device failure: An unrecoverable error occurred while the server was attempting to perform the requested action.",
+		ModbusError.Acknowledge => "Acknowledge: The server has accepted the request and is processing it, but a long duration of time is required.",
+		ModbusError.ServerDeviceBusy => "Server device busy: The server is engaged in processing a long-duration command. The client should retry later.",
+		ModbusError.NegativeAcknowledge => "Negative acknowledge: The server cannot perform the programming functions. The client should request diagnostic or error information from the server.",
+		ModbusError.MemoryParityError => "Memory parity error: The server detected a parity error in its memory. The client can retry the request, but service may be required on the server device.",
 
 		// Internal client errors
-		ModbusError.CrcMismatch=> "The CRC on the received response is invalid.",
+		ModbusError.CrcMismatch => "The CRC on the received response is invalid.",
 		ModbusError.ReadDeviceIdentificationLoop => "The read device identification function suggests reading the data in an endless loop.",
 		ModbusError.IncompleteResponse => "The received response is too short or ends prematurely.",
 		ModbusError.AddressMismatch => "The received response indicates a different start address than requested.",

@@ -81,7 +81,8 @@ internal class ModbusSerialConnection : IModbusConnection
 		{
 			int readBytes = await serialPort.ReadAsync(buffer.AsMemory(bufferUsed), cancellationToken).NoSync();
 			if (readBytes <= 0)
-				throw new IOException($"The serial port received {readBytes} bytes while waiting for a response, got {bufferUsed} bytes so far.");
+				throw new IOException(
+					$"The serial port received {readBytes} bytes while waiting for a response, got {bufferUsed} bytes so far.");
 			bufferUsed += readBytes;
 			loadBusyTimeUs += (long)(readBytes * timeUsPerByte);
 			if (logger?.IsEnabled(LogLevel.Trace) == true)

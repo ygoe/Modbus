@@ -45,8 +45,6 @@ dotnet run --project ModbusServerDemo
 
 ## C# coding guidelines
 
-Some existing code predates the naming and message rules below (e.g. the `Async` methods of `ByteBuffer`, the events that `ModbusClient` raises inline, exception messages without a final period). Apply the rules to new code and to code you change for other reasons, but don't rewrite code only to follow them.
-
 ### Format
 
 - Tabs for indentation.

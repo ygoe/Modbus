@@ -262,7 +262,10 @@ internal class CompactConsoleLogger : ILogger
 			sb.Append(Style(AnsiEscape.Reset));
 		// TODO: Disabled here, needs more support code
 		//if (logEntry.Exception != null)
-		//	sb.Append("| ").AppendLine(logEntry.Exception.GetStackTrace(ExceptionStackTraceOptions.IncludeData).TrimEnd().Replace("\n", "\n| "));
+		//	sb.Append("| ")
+		//		.AppendLine(logEntry.Exception.GetStackTrace(ExceptionStackTraceOptions.IncludeData)
+		//			.TrimEnd()
+		//			.Replace("\n", "\n| "));
 		if (exceptionInColor)
 			sb.Append(Style(AnsiEscape.Reset));
 		WriteLogLine(sb.ToString());
@@ -303,7 +306,15 @@ internal class CompactConsoleLogger : ILogger
 						"</div>",
 					]);
 			}
-			File.AppendAllText(LogFileName, "<pre>" + ConvertAnsiEscapeToHtml(line).TrimEnd().Replace("\r", "").Replace("\n", "<br>" + Environment.NewLine) + "</pre>" + Environment.NewLine);
+			File.AppendAllText(
+				LogFileName,
+				"<pre>" +
+					ConvertAnsiEscapeToHtml(line)
+						.TrimEnd()
+						.Replace("\r", "")
+						.Replace("\n", "<br>" + Environment.NewLine) +
+					"</pre>" +
+					Environment.NewLine);
 		}
 	}
 
@@ -484,7 +495,8 @@ public static class CompactConsoleLoggerExtensions
 	/// <returns>The <paramref name="builder"/>.</returns>
 	public static ILoggingBuilder AddCompactConsoleLogger(this ILoggingBuilder builder)
 	{
-		builder.Services.TryAddEnumerable(ServiceDescriptor.Singleton<ILoggerProvider, CompactConsoleLoggerProvider>());
+		builder.Services.TryAddEnumerable(
+			ServiceDescriptor.Singleton<ILoggerProvider, CompactConsoleLoggerProvider>());
 		return builder;
 	}
 

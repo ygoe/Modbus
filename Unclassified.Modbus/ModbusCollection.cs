@@ -49,7 +49,8 @@ public class ModbusCollection : ICollection<IModbusObject>
 			this.objects[obj.Address] = obj;
 		}
 		if (objectType == null)
-			throw new ArgumentException("At least one Modbus object must be specified for the collection. Use another constructor to create an empty collection.");
+			throw new ArgumentException(
+				"At least one Modbus object must be specified for the collection. Use another constructor to create an empty collection.");
 		ObjectType = objectType.Value;
 	}
 
@@ -361,7 +362,8 @@ public class ModbusCollection : ICollection<IModbusObject>
 		{
 			return typedObject;
 		}
-		throw new InvalidOperationException($"The collection contains no {typeof(T).Name} at address {address}.");
+		throw new InvalidOperationException(
+			$"The collection contains no {typeof(T).Name} at address {address}.");
 	}
 
 	/// <summary>
@@ -402,7 +404,8 @@ public class ModbusCollection : ICollection<IModbusObject>
 	private static void CheckSingleByteEncoding(Encoding encoding)
 	{
 		if (!encoding.IsSingleByte)
-			throw new ArgumentException("Only single-byte text encodings are allowed. Use the 16-bit string methods for Unicode strings.");
+			throw new ArgumentException(
+				"Only single-byte text encodings are allowed. Use the 16-bit string methods for Unicode strings.");
 	}
 
 	#endregion Private helper methods
@@ -415,7 +418,8 @@ public class ModbusCollection : ICollection<IModbusObject>
 	public void Add(IModbusObject item)
 	{
 		if (item.Type != ObjectType)
-			throw new InvalidOperationException($"The new item object type ({item.Type}) does not match the collection ({ObjectType}).");
+			throw new InvalidOperationException(
+				$"The new item object type ({item.Type}) does not match the collection ({ObjectType}).");
 		Set(item);
 	}
 

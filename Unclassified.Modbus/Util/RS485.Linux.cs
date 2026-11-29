@@ -37,7 +37,8 @@ internal class RS485 : IDisposable
 	private SerialRS485 GetDriverState()
 	{
 		var rs485 = new SerialRS485();
-		using var handle = UnsafeNativeMethods.Open(portName, UnsafeNativeMethods.O_RDWR | UnsafeNativeMethods.O_NOCTTY);
+		using var handle = UnsafeNativeMethods.Open(
+			portName, UnsafeNativeMethods.O_RDWR | UnsafeNativeMethods.O_NOCTTY);
 		if (UnsafeNativeMethods.IoCtl(handle, UnsafeNativeMethods.TIOCGRS485, ref rs485) == -1)
 			throw new UnixIOException();
 		return rs485;
@@ -45,7 +46,8 @@ internal class RS485 : IDisposable
 
 	private void SetDriverState(SerialRS485 rs485)
 	{
-		using var handle = UnsafeNativeMethods.Open(portName, UnsafeNativeMethods.O_RDWR | UnsafeNativeMethods.O_NOCTTY);
+		using var handle = UnsafeNativeMethods.Open(
+			portName, UnsafeNativeMethods.O_RDWR | UnsafeNativeMethods.O_NOCTTY);
 		if (UnsafeNativeMethods.IoCtl(handle, UnsafeNativeMethods.TIOCSRS485, ref rs485) == -1)
 			throw new UnixIOException();
 	}

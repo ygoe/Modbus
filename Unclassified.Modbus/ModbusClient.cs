@@ -241,7 +241,7 @@ public class ModbusClient : IDisposable
 			while (true)
 			{
 				var requestEventArgs = SendingRequest != null ? new RequestEventArgs() : null;
-				var requestBody = MakeReadRequest(
+				var requestBody = ModbusClient.MakeReadRequest(
 					(byte)deviceId,
 					objectType,
 					currentRange.StartAddress,
@@ -319,9 +319,9 @@ public class ModbusClient : IDisposable
 				var requestEventArgs = SendingRequest != null ? new RequestEventArgs() : null;
 				bool writeSingle = (AlwaysWriteSingle || range.Length == 1) && !AlwaysWriteMultiple;
 				var requestBody = writeSingle ?
-					MakeSingleWriteRequest(
+					ModbusClient.MakeSingleWriteRequest(
 						(byte)deviceId, currentRange.StartAddress, objects, requestEventArgs) :
-					MakeMultipleWriteRequest(
+					ModbusClient.MakeMultipleWriteRequest(
 						(byte)deviceId,
 						currentRange.StartAddress,
 						currentRange.Length,
@@ -359,7 +359,8 @@ public class ModbusClient : IDisposable
 					!AlwaysWriteSingle &&
 					!AlwaysWriteMultiple)
 				{
-					logger?.LogDebug("Server does not support writing multiple objects, switching to single write mode.");
+					logger?.LogDebug(
+						"Server does not support writing multiple objects, switching to single write mode.");
 					AlwaysWriteSingle = true;
 					retryCount = RetryCount;
 					continue;
@@ -370,7 +371,8 @@ public class ModbusClient : IDisposable
 					!AlwaysWriteSingle &&
 					!AlwaysWriteMultiple)
 				{
-					logger?.LogDebug("Server does not support writing single objects, switching to multiple write mode.");
+					logger?.LogDebug(
+						"Server does not support writing single objects, switching to multiple write mode.");
 					AlwaysWriteMultiple = true;
 					retryCount = RetryCount;
 					continue;
@@ -421,7 +423,7 @@ public class ModbusClient : IDisposable
 			while (true)
 			{
 				var requestEventArgs = SendingRequest != null ? new RequestEventArgs() : null;
-				var requestBody = MakeReadIdRequest(
+				var requestBody = ModbusClient.MakeReadIdRequest(
 					(byte)deviceId, category, nextObjectId, requestEventArgs);
 				ReadIdStatus response;
 				try
@@ -531,7 +533,7 @@ public class ModbusClient : IDisposable
 
 	#region Read request/response coding
 
-	private ReadOnlyMemory<byte> MakeReadRequest(
+	private static ReadOnlyMemory<byte> MakeReadRequest(
 		byte deviceId,
 		ModbusObjectType objectType,
 		ushort startAddress,
@@ -546,7 +548,7 @@ public class ModbusClient : IDisposable
 			ModbusObjectType.DiscreteInput => (byte)FunctionCode.ReadDiscreteInputs,
 			ModbusObjectType.HoldingRegister => (byte)FunctionCode.ReadHoldingRegisters,
 			ModbusObjectType.InputRegister => (byte)FunctionCode.ReadInputRegisters,
-			_ => throw new ArgumentException("Invalid Modbus object type: " + objectType)
+			_ => throw new ArgumentException($"Invalid Modbus object type {objectType}.")
 		};
 		bytes[2] = (byte)(startAddress >> 8);
 		bytes[3] = (byte)(startAddress & 0xff);
@@ -573,15 +575,13 @@ public class ModbusClient : IDisposable
 		if (responseBody.Length < 3)
 			throw new ModbusException(
 				ModbusError.IncompleteResponse,
-				$"Response is too short: {responseBody.Length} bytes starting at device ID");
+				$"Response is too short: {responseBody.Length} bytes starting at device ID.");
 		byte functionCode = responseBody.Span[1];
-		if (eventArgs != null)
-			eventArgs.FunctionCode = ((FunctionCode)functionCode).ToString();
+		eventArgs?.FunctionCode = ((FunctionCode)functionCode).ToString();
 		if ((functionCode & 0x80) != 0)
 		{
 			var errorCode = (ModbusError)responseBody.Span[2];
-			if (eventArgs != null)
-				eventArgs.ErrorCode = errorCode.ToString();
+			eventArgs?.ErrorCode = errorCode.ToString();
 			throw new ModbusException(errorCode);
 		}
 		byte dataLength = responseBody.Span[2];
@@ -596,8 +596,7 @@ public class ModbusClient : IDisposable
 			// VIOLATION: Ignore data bytes beyond the requested objects
 			int usedLength = Math.Min(dataLength, (count + 7) / 8);
 			LogIgnoredResponseData(dataLength, usedLength);
-			if (eventArgs != null)
-				eventArgs.DataArray = new ushort[Math.Min(dataLength * 8, count)];
+			eventArgs?.DataArray = new ushort[Math.Min(dataLength * 8, count)];
 			for (int index = 0; index < usedLength; index++)
 			{
 				byte value = responseBody.Span[3 + index];
@@ -615,11 +614,11 @@ public class ModbusClient : IDisposable
 			// VIOLATION: Ignore registers beyond the requested objects and an incomplete register
 			int registerCount = Math.Min(dataLength / 2, count);
 			LogIgnoredResponseData(dataLength, registerCount * 2);
-			if (eventArgs != null)
-				eventArgs.DataArray = new ushort[registerCount];
+			eventArgs?.DataArray = new ushort[registerCount];
 			for (int addressOffset = 0; addressOffset < registerCount; addressOffset++)
 			{
-				ushort value = (ushort)(responseBody.Span[3 + addressOffset * 2] << 8 | responseBody.Span[3 + addressOffset * 2 + 1]);
+				ushort value = (ushort)(responseBody.Span[3 + addressOffset * 2] << 8 |
+					responseBody.Span[3 + addressOffset * 2 + 1]);
 				objects.SetUInt16(startAddress + addressOffset, value);
 				if (logger?.IsEnabled(LogLevel.Trace) == true)
 					logger?.LogTrace(
@@ -633,7 +632,7 @@ public class ModbusClient : IDisposable
 		}
 		else
 		{
-			throw new ArgumentException("Invalid Modbus object type: " + objectType);
+			throw new ArgumentException($"Invalid Modbus object type {objectType}.");
 		}
 		return objects;
 	}
@@ -656,7 +655,7 @@ public class ModbusClient : IDisposable
 
 	#region Write request/response coding
 
-	private ReadOnlyMemory<byte> MakeSingleWriteRequest(
+	private static ReadOnlyMemory<byte> MakeSingleWriteRequest(
 		byte deviceId,
 		ushort startAddress,
 		ModbusCollection objects,
@@ -668,7 +667,7 @@ public class ModbusClient : IDisposable
 		{
 			ModbusObjectType.Coil => (byte)FunctionCode.WriteCoil,
 			ModbusObjectType.HoldingRegister => (byte)FunctionCode.WriteHoldingRegister,
-			_ => throw new ArgumentException("Invalid Modbus object type: " + objects.ObjectType)
+			_ => throw new ArgumentException($"Invalid Modbus object type {objects.ObjectType}.")
 		};
 		bytes[2] = (byte)(startAddress >> 8);
 		bytes[3] = (byte)(startAddress & 0xff);
@@ -706,26 +705,23 @@ public class ModbusClient : IDisposable
 		if (responseBody.Length < 3)
 			throw new ModbusException(
 				ModbusError.IncompleteResponse,
-				$"Response is too short: {responseBody.Length} bytes starting at device ID");
+				$"Response is too short: {responseBody.Length} bytes starting at device ID.");
 		byte functionCode = responseBody.Span[1];
-		if (eventArgs != null)
-			eventArgs.FunctionCode = ((FunctionCode)functionCode).ToString();
+		eventArgs?.FunctionCode = ((FunctionCode)functionCode).ToString();
 		if ((functionCode & 0x80) != 0)
 		{
 			var errorCode = (ModbusError)responseBody.Span[2];
-			if (eventArgs != null)
-				eventArgs.ErrorCode = errorCode.ToString();
+			eventArgs?.ErrorCode = errorCode.ToString();
 			throw new ModbusException(errorCode);
 		}
 		if (responseBody.Length < 6)
 			throw new ModbusException(
 				ModbusError.IncompleteResponse,
-				$"Response is too short: {responseBody.Length} bytes starting at device ID");
+				$"Response is too short: {responseBody.Length} bytes starting at device ID.");
 		if (responseBody.Length > 6 && logger?.IsEnabled(LogLevel.Trace) == true)
 			logger?.LogTrace("Response is too long: {Length} bytes, expected 6", responseBody.Length);
 		ushort rcvdStartAddress = (ushort)(responseBody.Span[2] << 8 | responseBody.Span[3]);
-		if (eventArgs != null)
-			eventArgs.StartAddress = rcvdStartAddress;
+		eventArgs?.StartAddress = rcvdStartAddress;
 		if (rcvdStartAddress != startAddress)
 			throw new ModbusException(
 				ModbusError.AddressMismatch,
@@ -735,8 +731,7 @@ public class ModbusClient : IDisposable
 		{
 			bool state = objects.GetState(startAddress);
 			ushort rcvdValue = (ushort)(responseBody.Span[4] << 8 | responseBody.Span[5]);
-			if (eventArgs != null)
-				eventArgs.Data = rcvdValue;
+			eventArgs?.Data = rcvdValue;
 			if ((rcvdValue != 0) != state)
 				throw new ModbusException(
 					ModbusError.WriteMismatch,
@@ -746,8 +741,7 @@ public class ModbusClient : IDisposable
 		{
 			ushort value = objects.GetUInt16(startAddress);
 			ushort rcvdValue = (ushort)(responseBody.Span[4] << 8 | responseBody.Span[5]);
-			if (eventArgs != null)
-				eventArgs.Data = rcvdValue;
+			eventArgs?.Data = rcvdValue;
 			if (rcvdValue != value)
 				throw new ModbusException(
 					ModbusError.WriteMismatch,
@@ -755,11 +749,11 @@ public class ModbusClient : IDisposable
 		}
 		else
 		{
-			throw new ArgumentException("Invalid Modbus object type: " + objects.ObjectType);
+			throw new ArgumentException($"Invalid Modbus object type {objects.ObjectType}.");
 		}
 	}
 
-	private ReadOnlyMemory<byte> MakeMultipleWriteRequest(
+	private static ReadOnlyMemory<byte> MakeMultipleWriteRequest(
 		byte deviceId,
 		ushort startAddress,
 		int count,
@@ -772,7 +766,7 @@ public class ModbusClient : IDisposable
 			ModbusObjectType.Coil => (byte)((count + 7) / 8),
 			// Each register takes 2 bytes
 			ModbusObjectType.HoldingRegister => (byte)(count * 2),
-			_ => throw new ArgumentException("Invalid Modbus object type: " + objects.ObjectType)
+			_ => throw new ArgumentException($"Invalid Modbus object type {objects.ObjectType}.")
 		};
 
 		byte[] bytes = new byte[7 + dataLength];
@@ -794,8 +788,7 @@ public class ModbusClient : IDisposable
 		{
 			// State bits are written in address order from least to most significant bit, one byte
 			// after the other
-			if (eventArgs != null)
-				eventArgs.DataArray = new ushort[count];
+			eventArgs?.DataArray = new ushort[count];
 			for (int i = 0; i < count; i += 8)
 			{
 				byte value = 0;
@@ -813,8 +806,7 @@ public class ModbusClient : IDisposable
 		else if (objects.ObjectType == ModbusObjectType.HoldingRegister)
 		{
 			// Values are written in 2 bytes each
-			if (eventArgs != null)
-				eventArgs.DataArray = new ushort[count];
+			eventArgs?.DataArray = new ushort[count];
 			for (int i = 0; i < count; i++)
 			{
 				ushort value = objects.GetUInt16(startAddress + i);
@@ -844,33 +836,29 @@ public class ModbusClient : IDisposable
 		if (responseBody.Length < 3)
 			throw new ModbusException(
 				ModbusError.IncompleteResponse,
-				$"Response is too short: {responseBody.Length} bytes starting at device ID");
+				$"Response is too short: {responseBody.Length} bytes starting at device ID.");
 		byte functionCode = responseBody.Span[1];
-		if (eventArgs != null)
-			eventArgs.FunctionCode = ((FunctionCode)functionCode).ToString();
+		eventArgs?.FunctionCode = ((FunctionCode)functionCode).ToString();
 		if ((functionCode & 0x80) != 0)
 		{
 			var errorCode = (ModbusError)responseBody.Span[2];
-			if (eventArgs != null)
-				eventArgs.ErrorCode = errorCode.ToString();
+			eventArgs?.ErrorCode = errorCode.ToString();
 			throw new ModbusException(errorCode);
 		}
 		if (responseBody.Length < 6)
 			throw new ModbusException(
 				ModbusError.IncompleteResponse,
-				$"Response is too short: {responseBody.Length} bytes starting at device ID");
+				$"Response is too short: {responseBody.Length} bytes starting at device ID.");
 		if (responseBody.Length > 6 && logger?.IsEnabled(LogLevel.Trace) == true)
 			logger?.LogTrace("Response is too long: {Length} bytes, expected 6", responseBody.Length);
 		ushort rcvdStartAddress = (ushort)(responseBody.Span[2] << 8 | responseBody.Span[3]);
-		if (eventArgs != null)
-			eventArgs.StartAddress = rcvdStartAddress;
+		eventArgs?.StartAddress = rcvdStartAddress;
 		if (rcvdStartAddress != startAddress)
 			throw new ModbusException(
 				ModbusError.AddressMismatch,
 				$"Response has different start address confirmed ({rcvdStartAddress}) than requested ({startAddress}).");
 		ushort rcvdCount = (ushort)(responseBody.Span[4] << 8 | responseBody.Span[5]);
-		if (eventArgs != null)
-			eventArgs.Count = rcvdCount;
+		eventArgs?.Count = rcvdCount;
 		if (rcvdCount == 0)
 			throw new ModbusException(
 				ModbusError.WriteMismatch,
@@ -882,7 +870,7 @@ public class ModbusClient : IDisposable
 
 	#region Read device identification coding
 
-	private ReadOnlyMemory<byte> MakeReadIdRequest(
+	private static ReadOnlyMemory<byte> MakeReadIdRequest(
 		byte deviceId,
 		byte category,
 		ModbusDeviceIdentificationObject startObjectId,
@@ -916,10 +904,9 @@ public class ModbusClient : IDisposable
 		if (responseBody.Length < 3)
 			throw new ModbusException(
 				ModbusError.IncompleteResponse,
-				$"Response is too short: {responseBody.Length} bytes starting at device ID");
+				$"Response is too short: {responseBody.Length} bytes starting at device ID.");
 		byte functionCode = responseBody.Span[1];
-		if (eventArgs != null)
-			eventArgs.FunctionCode = ((FunctionCode)functionCode).ToString();
+		eventArgs?.FunctionCode = ((FunctionCode)functionCode).ToString();
 		if ((functionCode & 0x80) != 0)
 		{
 			var errorCode = (ModbusError)responseBody.Span[2];
@@ -933,14 +920,13 @@ public class ModbusClient : IDisposable
 				// not read it, but that's irrelevant here.)
 				errorCode = (ModbusError)responseBody.Span[3];
 			}
-			if (eventArgs != null)
-				eventArgs.ErrorCode = errorCode.ToString();
+			eventArgs?.ErrorCode = errorCode.ToString();
 			throw new ModbusException(errorCode);
 		}
 		if (responseBody.Length < 8)
 			throw new ModbusException(
 				ModbusError.IncompleteResponse,
-				$"Response is too short: {responseBody.Length} bytes starting at device ID");
+				$"Response is too short: {responseBody.Length} bytes starting at device ID.");
 		conformityLevel = responseBody.Span[4];
 		moreFollows = responseBody.Span[5] != 0;
 		nextObjectId = (ModbusDeviceIdentificationObject)responseBody.Span[6];
@@ -1094,14 +1080,16 @@ public class ModbusClient : IDisposable
 					{
 						if (writeSingle == true && !AlwaysWriteSingle && !AlwaysWriteMultiple)
 						{
-							logger?.LogDebug("Server does not respond to writing single objects, switching to multiple write mode.");
+							logger?.LogDebug(
+								"Server does not respond to writing single objects, switching to multiple write mode.");
 							AlwaysWriteMultiple = true;
 							// VIOLATION: Indicate retry with new request
 							return default!;
 						}
 						if (writeSingle == false && !AlwaysWriteSingle && !AlwaysWriteMultiple)
 						{
-							logger?.LogDebug("Server does not respond to writing multiple objects, switching to single write mode.");
+							logger?.LogDebug(
+								"Server does not respond to writing multiple objects, switching to single write mode.");
 							AlwaysWriteSingle = true;
 							// VIOLATION: Indicate retry with new request
 							return default!;
@@ -1167,8 +1155,7 @@ public class ModbusClient : IDisposable
 		if (responseBody.Length < 2)
 			return;
 
-		if (eventArgs != null)
-			eventArgs.DeviceId = responseBody[0];
+		eventArgs?.DeviceId = responseBody[0];
 		if (responseBody[0] != requestBody[0])
 		{
 			if (IgnoreDeviceIdMismatch)
