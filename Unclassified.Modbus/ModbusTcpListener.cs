@@ -386,17 +386,29 @@ public class ModbusTcpListener : IDisposable, IHostedService
 	public bool IsDisposed { get; private set; }
 
 	/// <summary>
-	/// Disposes this <see cref="ModbusTcpListener"/> instance.
+	/// Disposes this <see cref="ModbusTcpListener"/> instance. This stops the TCP listener and
+	/// closes all client connections immediately, without waiting for them.
 	/// </summary>
+	/// <remarks>
+	/// <para>
+	/// Use <see cref="StopAsync"/> for a graceful shutdown that waits for the client connections
+	/// to close. After that, disposing has nothing left to do.
+	/// </para>
+	/// <para>
+	/// The listener task sets the listener field to null when it ends, so it is not cleared here
+	/// while that task may still use it. The cancellation token source has no timer or linked
+	/// tokens, so it holds nothing that needs to be disposed.
+	/// </para>
+	/// </remarks>
 	public void Dispose()
 	{
-		if (!IsDisposed)
-		{
-			tcpListener?.Stop();
-			tcpListener = null;
-			IsDisposed = true;
-			GC.SuppressFinalize(this);
-		}
+		if (IsDisposed)
+			return;
+		IsDisposed = true;
+		tcpListener?.Stop();
+		// Closes the client connections at the end of RunListener
+		runListenerCts?.Cancel();
+		GC.SuppressFinalize(this);
 	}
 
 	#endregion IDisposable implementation

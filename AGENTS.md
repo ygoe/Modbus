@@ -177,7 +177,7 @@ dotnet run --project ModbusServerDemo
 
 ### Test doubles
 
-- Use real collaborators, not a mocking library. Where a test needs to observe or replace a collaborator, a small helper derives from the real type or implements the real interface: `FakeConnection` records the request bodies of a `ModbusClient` and answers them with a function, `MemoryRequestHandler` serves Modbus objects from dictionaries, and `ListLogger` records log calls.
+- Use real collaborators, not a mocking library. Where a test needs to observe or replace a collaborator, a small helper derives from the real type or implements the real interface: `FakeConnection` records the request bodies of a `ModbusClient` and answers them with a function, and `MemoryRequestHandler` serves Modbus objects from dictionaries.
 - The network is real: TCP tests connect over the loopback interface to a `ModbusTcpListener` or to a `ScriptedServer`, whose responses the test writes byte by byte. They listen on port 0, so that parallel tests get their own ports, and wait no longer than `TcpHelper.NetworkTimeout`.
 - Keep shared test setup in helpers in a `TestSupport/` directory of the test project, namespace `Unclassified.Modbus.UnitTests.TestSupport`, which the test project imports globally. Test classes import static helper classes such as `ClientHelper` with `using static`.
 

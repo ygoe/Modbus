@@ -225,6 +225,23 @@ public class ModbusTcpListenerConnectionShould
 	}
 
 	/// <summary>
+	/// Checks that disposing the listener closes open connections immediately.
+	/// </summary>
+	[TestMethod]
+	public async Task CloseOpenConnectionsWhenDisposed()
+	{
+		handler.InputRegisters[0] = 0;
+		using var tcpClient = await ConnectRaw();
+		var stream = tcpClient.GetStream();
+		await stream.WriteAsync(MakeFrame(0x0001, [1, 4, 0x00, 0x00, 0x00, 0x01]), TestContext.CancellationToken);
+		await ReadExactly(stream, 11);
+
+		listener.Dispose();
+
+		await AssertClosed(stream);
+	}
+
+	/// <summary>
 	/// Checks that stopping the listener without cancellation waits until the clients disconnect.
 	/// </summary>
 	[TestMethod]
