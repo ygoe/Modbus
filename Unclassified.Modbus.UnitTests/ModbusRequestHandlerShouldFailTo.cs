@@ -101,6 +101,50 @@ public class ModbusRequestHandlerShouldFailTo
 	}
 
 	/// <summary>
+	/// Checks that a register count outside the protocol limits is rejected.
+	/// </summary>
+	[TestMethod]
+	[DataRow(0)]
+	[DataRow(124)]
+	public async Task WriteInvalidRegisterCount(int count)
+	{
+		var handler = new MemoryRequestHandler();
+
+		byte[] response = await Handle(handler, MakeWriteRegistersRequest(count));
+
+		AssertException(response, 16, ModbusError.IllegalDataValue);
+		Assert.IsEmpty(handler.WrittenRanges);
+	}
+
+	/// <summary>
+	/// Checks that a single write request without the complete value is rejected.
+	/// </summary>
+	[TestMethod]
+	public async Task WriteSingleRegisterWithoutValue()
+	{
+		var handler = new MemoryRequestHandler();
+
+		byte[] response = await Handle(handler, [1, 6, 0x00, 0x10, 0xbe]);
+
+		AssertException(response, 6, ModbusError.IllegalDataValue);
+		Assert.IsEmpty(handler.WrittenRanges);
+	}
+
+	/// <summary>
+	/// Checks that a multiple write request without the byte count is rejected.
+	/// </summary>
+	[TestMethod]
+	public async Task WriteMultipleRegistersWithoutByteCount()
+	{
+		var handler = new MemoryRequestHandler();
+
+		byte[] response = await Handle(handler, [1, 16, 0x00, 0x00, 0x00, 0x01]);
+
+		AssertException(response, 16, ModbusError.IllegalDataValue);
+		Assert.IsEmpty(handler.WrittenRanges);
+	}
+
+	/// <summary>
 	/// Checks that a byte count that does not match the register count is rejected.
 	/// </summary>
 	[TestMethod]
@@ -212,6 +256,23 @@ public class ModbusRequestHandlerShouldFailTo
 
 		await Assert.ThrowsAsync<OperationCanceledException>(
 			() => handler.HandleRequest(request, response, cts.Token));
+	}
+
+	/// <summary>
+	/// Checks that a cancellation from the handler without a cancelled request is sent as a
+	/// server device failure.
+	/// </summary>
+	[TestMethod]
+	public async Task ReadWhenHandlerThrowsCancellationOfOtherOperation()
+	{
+		var handler = new MemoryRequestHandler
+		{
+			Exception = new OperationCanceledException()
+		};
+
+		byte[] response = await Handle(handler, [1, 3, 0x00, 0x00, 0x00, 0x01]);
+
+		AssertException(response, 3, ModbusError.ServerDeviceFailure);
 	}
 
 	/// <summary>

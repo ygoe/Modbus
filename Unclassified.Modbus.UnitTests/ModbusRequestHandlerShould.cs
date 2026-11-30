@@ -92,6 +92,19 @@ public class ModbusRequestHandlerShould
 		CollectionAssert.AreEqual(new byte[] { 1, 3, 2, 0x00, 0x01 }, response);
 	}
 
+	/// <summary>
+	/// Checks that objects that the handler provides outside the requested range are not sent.
+	/// </summary>
+	[TestMethod]
+	public async Task IgnoreObjectsProvidedOutsideRange()
+	{
+		var handler = new SurplusRequestHandler();
+
+		byte[] response = await Handle(handler, [1, 3, 0x00, 0x05, 0x00, 0x02]);
+
+		CollectionAssert.AreEqual(new byte[] { 1, 3, 4, 0x00, 0x05, 0x00, 0x06 }, response);
+	}
+
 	#endregion Read requests
 
 	#region Write requests
@@ -176,6 +189,20 @@ public class ModbusRequestHandlerShould
 		CollectionAssert.AreEqual(new byte[] { 1, 15, 0x00, 0x00, 0x07, 0xb0 }, response);
 	}
 
+	/// <summary>
+	/// Checks that the maximum number of registers can be written.
+	/// </summary>
+	[TestMethod]
+	public async Task WriteMaxRegisterCount()
+	{
+		var handler = new MemoryRequestHandler();
+
+		byte[] response = await Handle(handler, MakeWriteRegistersRequest(123));
+
+		CollectionAssert.AreEqual(new byte[] { 1, 16, 0x00, 0x00, 0x00, 123 }, response);
+		CollectionAssert.AreEqual(new[] { new ModbusRange(0, 122) }, handler.WrittenRanges);
+	}
+
 	#endregion Write requests
 
 	#region Other requests
@@ -192,4 +219,29 @@ public class ModbusRequestHandlerShould
 	}
 
 	#endregion Other requests
+
+	#region Nested types
+
+	/// <summary>
+	/// A request handler that provides holding registers 0 to 9 for every read request,
+	/// regardless of the requested range, with values that equal their addresses.
+	/// </summary>
+	private sealed class SurplusRequestHandler : ModbusRequestHandler
+	{
+		/// <inheritdoc/>
+		protected override Task ProvideReadData(
+			byte deviceId,
+			ModbusRange range,
+			ModbusCollection objects,
+			CancellationToken cancellationToken)
+		{
+			for (int address = 0; address < 10; address++)
+			{
+				objects.SetUInt16(address, (ushort)address);
+			}
+			return Task.CompletedTask;
+		}
+	}
+
+	#endregion Nested types
 }

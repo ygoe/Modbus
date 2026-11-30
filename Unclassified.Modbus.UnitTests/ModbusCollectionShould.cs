@@ -1,3 +1,5 @@
+using System.Text;
+
 namespace Unclassified.Modbus.UnitTests;
 
 /// <summary>
@@ -18,6 +20,38 @@ public class ModbusCollectionShould
 
 		Assert.AreEqual(ModbusObjectType.Coil, collection.ObjectType);
 		Assert.IsTrue(collection.GetState(3));
+	}
+
+	/// <summary>
+	/// Checks that of several objects at the same address the constructor keeps the last one.
+	/// </summary>
+	[TestMethod]
+	public void KeepLastObjectOfSameAddressInConstructor()
+	{
+		var collection = new ModbusCollection(
+			[
+				new ModbusHoldingRegister { Address = 5, Value = 1 },
+				new ModbusHoldingRegister { Address = 5, Value = 2 }
+			]);
+
+		Assert.AreEqual(1, collection.Count);
+		Assert.AreEqual((ushort)2, collection.GetUInt16(5));
+	}
+
+	/// <summary>
+	/// Checks that clearing removes all objects and keeps the object type.
+	/// </summary>
+	[TestMethod]
+	public void RemoveAllObjectsOnClear()
+	{
+		var collection = new ModbusCollection(ModbusObjectType.Coil);
+		collection.SetState(1, true);
+		collection.SetState(2, false);
+
+		collection.Clear();
+
+		Assert.AreEqual(0, collection.Count);
+		Assert.AreEqual(ModbusObjectType.Coil, collection.ObjectType);
 	}
 
 	/// <summary>
@@ -257,6 +291,22 @@ public class ModbusCollectionShould
 		Assert.AreEqual(2, collection.Count);
 		Assert.AreEqual((ushort)0x4300, collection.GetUInt16(1));
 		Assert.AreEqual("ABC", collection.GetString8(0, 3));
+	}
+
+	/// <summary>
+	/// Checks that 8-bit strings store characters above 127 with the specified single-byte
+	/// encoding.
+	/// </summary>
+	[TestMethod]
+	public void StoreString8WithLatin1Characters()
+	{
+		var collection = new ModbusCollection(ModbusObjectType.HoldingRegister);
+		string text = new([(char)0x00c4, (char)0x00e9]);
+
+		collection.SetString8(0, text, Encoding.Latin1);
+
+		Assert.AreEqual((ushort)0xc4e9, collection.GetUInt16(0));
+		Assert.AreEqual(text, collection.GetString8(0, 2, Encoding.Latin1));
 	}
 
 	/// <summary>

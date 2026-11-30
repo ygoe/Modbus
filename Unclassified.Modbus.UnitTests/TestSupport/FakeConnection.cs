@@ -35,6 +35,11 @@ internal class FakeConnection : IModbusConnection, IModbusConnectionFactory
 	#region Properties
 
 	/// <summary>
+	/// Gets or sets the busy time in microseconds that the connection reports next.
+	/// </summary>
+	public long BusyTimeUs { get; set; }
+
+	/// <summary>
 	/// Gets or sets an exception to throw when a connection is requested.
 	/// </summary>
 	public Exception? ConnectException { get; set; }
@@ -114,6 +119,16 @@ internal class FakeConnection : IModbusConnection, IModbusConnectionFactory
 	public void Close()
 	{
 		IsOpen = false;
+	}
+
+	/// <summary>
+	/// Returns the <see cref="BusyTimeUs"/> and resets it.
+	/// </summary>
+	public long GetBusyTimeUs()
+	{
+		long busyTimeUs = BusyTimeUs;
+		BusyTimeUs = 0;
+		return busyTimeUs;
 	}
 
 	/// <summary>

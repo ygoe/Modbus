@@ -24,12 +24,18 @@ public class ModbusRangeShould
 	}
 
 	/// <summary>
-	/// Checks that a subrange starts at the offset and keeps the end address.
+	/// Checks that a subrange starts at the offset and keeps the end address, from the whole range
+	/// to the last address.
 	/// </summary>
 	[TestMethod]
-	public void KeepEndAddressInSubrange()
+	[DataRow(0, 10)]
+	[DataRow(3, 13)]
+	[DataRow(10, 20)]
+	public void KeepEndAddressInSubrange(int offset, int expectedStartAddress)
 	{
-		Assert.AreEqual(new ModbusRange(13, 20), new ModbusRange(10, 20).Subrange(3));
+		var subrange = new ModbusRange(10, 20).Subrange(offset);
+
+		Assert.AreEqual(new ModbusRange((ushort)expectedStartAddress, 20), subrange);
 	}
 
 	/// <summary>
@@ -56,6 +62,17 @@ public class ModbusRangeShould
 		Assert.AreEqual(new ModbusRange(10, 12), ModbusRange.ForString8(10, 5));
 		Assert.AreEqual(new ModbusRange(10, 11), ModbusRange.ForString8(10, 4));
 		Assert.AreEqual(new ModbusRange(10, 14), ModbusRange.ForString16(10, 5));
+	}
+
+	/// <summary>
+	/// Checks that the data type factory methods accept values that end at the last address.
+	/// </summary>
+	[TestMethod]
+	public void CoverDataTypesEndingAtLastAddress()
+	{
+		Assert.AreEqual(new ModbusRange(65535, 65535), ModbusRange.ForInt16(65535, 1));
+		Assert.AreEqual(new ModbusRange(65532, 65535), ModbusRange.ForInt64(65532, 1));
+		Assert.AreEqual(new ModbusRange(65534, 65535), ModbusRange.ForString8(65534, 3));
 	}
 
 	#endregion Construction and properties

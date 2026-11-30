@@ -147,6 +147,22 @@ public class ModbusTcpListenerShould
 		Assert.IsNull(listener.LocalEndPoint);
 	}
 
+	/// <summary>
+	/// Checks that a disposed listener accepts no more connections.
+	/// </summary>
+	[TestMethod]
+	public async Task StopAcceptingConnectionsWhenDisposed()
+	{
+		var listener = await StartListener(new MemoryRequestHandler());
+		int port = listener.LocalEndPoint!.Port;
+
+		listener.Dispose();
+
+		using var tcpClient = new TcpClient(AddressFamily.InterNetworkV6);
+		await Assert.ThrowsAsync<SocketException>(
+			() => tcpClient.ConnectAsync(IPAddress.IPv6Loopback, port, TestContext.CancellationToken).AsTask());
+	}
+
 	#endregion Listener lifecycle
 
 	#region Properties

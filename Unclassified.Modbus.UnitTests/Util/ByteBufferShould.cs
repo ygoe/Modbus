@@ -67,6 +67,100 @@ public class ByteBufferShould
 	}
 
 	/// <summary>
+	/// Checks that bytes are appended in order after data that already wraps around the end of
+	/// the internal buffer.
+	/// </summary>
+	[TestMethod]
+	public void AppendAfterWrappedData()
+	{
+		var buffer = CreateWrappedBuffer();
+
+		buffer.Enqueue([7]);
+
+		Assert.AreEqual(8, buffer.Capacity);
+		CollectionAssert.AreEqual(new byte[] { 1, 2, 3, 4, 5, 6, 7 }, buffer.Dequeue(7));
+	}
+
+	/// <summary>
+	/// Checks that the buffer grows and keeps the order when its data wraps around the end of the
+	/// internal buffer.
+	/// </summary>
+	[TestMethod]
+	public void GrowCapacityWhileWrapped()
+	{
+		var buffer = CreateWrappedBuffer();
+
+		buffer.Enqueue([7, 8, 9]);
+
+		Assert.IsGreaterThanOrEqualTo(9, buffer.Capacity);
+		CollectionAssert.AreEqual(new byte[] { 1, 2, 3, 4, 5, 6, 7, 8, 9 }, buffer.Dequeue(9));
+	}
+
+	/// <summary>
+	/// Checks that peeking returns the bytes in order across the end of the internal buffer.
+	/// </summary>
+	[TestMethod]
+	public void PeekAcrossWrap()
+	{
+		var buffer = CreateWrappedBuffer();
+
+		byte[] bytes = buffer.Peek(6);
+
+		CollectionAssert.AreEqual(new byte[] { 1, 2, 3, 4, 5, 6 }, bytes);
+		Assert.AreEqual(6, buffer.Count);
+	}
+
+	/// <summary>
+	/// Checks that the capacity is reduced to the remaining bytes on dequeue only if automatic
+	/// trimming is enabled.
+	/// </summary>
+	[TestMethod]
+	[DataRow(true, 5)]
+	[DataRow(false, 20)]
+	public void TrimCapacityOnDequeueWithAutoTrim(bool isAutoTrim, int expectedCapacity)
+	{
+		var buffer = new ByteBuffer(4) { AutoTrim = isAutoTrim };
+		buffer.Enqueue([.. Enumerable.Range(0, 20).Select(i => (byte)i)]);
+
+		buffer.Dequeue(15);
+
+		Assert.AreEqual(expectedCapacity, buffer.Capacity);
+		CollectionAssert.AreEqual(new byte[] { 15, 16, 17, 18, 19 }, buffer.Buffer);
+	}
+
+	/// <summary>
+	/// Checks that automatic trimming keeps the minimum capacity.
+	/// </summary>
+	[TestMethod]
+	public void KeepMinCapacityWhenTrimming()
+	{
+		var buffer = new ByteBuffer(4);
+		buffer.Enqueue([.. Enumerable.Range(0, 20).Select(i => (byte)i)]);
+
+		buffer.Dequeue(19);
+
+		Assert.AreEqual(4, buffer.Capacity);
+		CollectionAssert.AreEqual(new byte[] { 19 }, buffer.Buffer);
+	}
+
+	/// <summary>
+	/// Checks that excess capacity is removed only if the bytes use less than 90 percent of it.
+	/// </summary>
+	[TestMethod]
+	[DataRow(3, 3)]
+	[DataRow(9, 10)]
+	public void TrimExcessCapacity(int count, int expectedCapacity)
+	{
+		var buffer = new ByteBuffer(10);
+		buffer.Enqueue(new byte[count]);
+
+		buffer.TrimExcess();
+
+		Assert.AreEqual(expectedCapacity, buffer.Capacity);
+		Assert.AreEqual(count, buffer.Count);
+	}
+
+	/// <summary>
 	/// Checks that peeking does not remove the bytes.
 	/// </summary>
 	[TestMethod]
@@ -169,6 +263,23 @@ public class ByteBufferShould
 	}
 
 	#endregion Asynchronous methods
+
+	#region Helper methods
+
+	/// <summary>
+	/// Creates a buffer with the capacity 8 that contains the bytes 1 to 6, of which 1 to 4 are at
+	/// the end of the internal buffer and 5 and 6 at its start.
+	/// </summary>
+	private static ByteBuffer CreateWrappedBuffer()
+	{
+		var buffer = new ByteBuffer(8);
+		buffer.Enqueue([0, 0, 0, 0, 1, 2]);
+		buffer.Dequeue(4);
+		buffer.Enqueue([3, 4, 5, 6]);
+		return buffer;
+	}
+
+	#endregion Helper methods
 
 	#region Properties
 

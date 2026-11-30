@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using static Unclassified.Modbus.UnitTests.TestSupport.ClientHelper;
 
 namespace Unclassified.Modbus.UnitTests;
@@ -187,6 +188,76 @@ public class ModbusClientShould
 	}
 
 	/// <summary>
+	/// Checks that the connection is closed after the idle timeout.
+	/// </summary>
+	[TestMethod]
+	public async Task CloseConnectionAfterIdleTimeout()
+	{
+		var connection = new FakeConnection(request => MakeRegisterReadResponse(request));
+		using var client = CreateClient(connection, idleTimeout: TimeSpan.FromMilliseconds(50));
+
+		await client.Read(ModbusObjectType.HoldingRegister, 1, new ModbusRange(0), TestContext.CancellationToken);
+		using var cts = new CancellationTokenSource(TcpHelper.NetworkTimeout);
+		while (connection.IsOpen)
+		{
+			await Task.Delay(10, cts.Token);
+		}
+
+		Assert.AreEqual(1, connection.OpenCount);
+	}
+
+	/// <summary>
+	/// Checks that the limit of the protocol applies if the maximum request length is larger.
+	/// </summary>
+	[TestMethod]
+	public async Task LimitReadRequestsToProtocolLimitBelowMaxRequestLength()
+	{
+		var connection = new FakeConnection(request => MakeRegisterReadResponse(request));
+		using var client = CreateClient(connection, maxRequestLength: 200);
+
+		await client.Read(ModbusObjectType.HoldingRegister, 1, new ModbusRange(0, 199), TestContext.CancellationToken);
+
+		CollectionAssert.AreEqual(new[] { (0, 125), (125, 75) }, GetStartAndCounts(connection));
+	}
+
+	/// <summary>
+	/// Checks that a request is repeated after a timeout.
+	/// </summary>
+	[TestMethod]
+	public async Task RetryAfterTimeout()
+	{
+		var connection = new FakeConnection(request => MakeRegisterReadResponse(request));
+		connection.IsUnanswered = _ => connection.Requests.Count == 1;
+		using var client = CreateClient(
+			connection, retryCount: 1, responseTimeout: TimeSpan.FromMilliseconds(100));
+
+		var objects = await client.Read(
+			ModbusObjectType.HoldingRegister, 1, new ModbusRange(7), TestContext.CancellationToken);
+
+		Assert.HasCount(2, connection.Requests);
+		Assert.AreEqual((ushort)7, objects.GetUInt16(7));
+	}
+
+	/// <summary>
+	/// Checks that a cancelled request releases the connection for the next request.
+	/// </summary>
+	[TestMethod]
+	public async Task ReadAfterCancelledRequest()
+	{
+		var connection = new FakeConnection(request => MakeRegisterReadResponse(request));
+		connection.IsUnanswered = _ => connection.Requests.Count == 1;
+		using var client = CreateClient(connection);
+		using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(50));
+		await Assert.ThrowsAsync<OperationCanceledException>(
+			() => client.Read(ModbusObjectType.HoldingRegister, 1, new ModbusRange(0), cts.Token));
+
+		var objects = await client.Read(
+			ModbusObjectType.HoldingRegister, 1, new ModbusRange(7), TestContext.CancellationToken);
+
+		Assert.AreEqual((ushort)7, objects.GetUInt16(7));
+	}
+
+	/// <summary>
 	/// Checks that the request events contain the request and response data.
 	/// </summary>
 	[TestMethod]
@@ -307,6 +378,42 @@ public class ModbusClientShould
 
 		byte[] expectedRequest = [1, 5, 0x00, 0x03, 0xff, 0x00];
 		CollectionAssert.AreEqual(expectedRequest, connection.Requests.Single());
+	}
+
+	/// <summary>
+	/// Checks the request to switch a single coil off.
+	/// </summary>
+	[TestMethod]
+	public async Task WriteSingleCoilOff()
+	{
+		var connection = new FakeConnection(request => request);
+		using var client = CreateClient(connection);
+		var objects = new ModbusCollection(ModbusObjectType.Coil);
+		objects.SetState(3, false);
+
+		await client.Write(1, objects, TestContext.CancellationToken);
+
+		byte[] expectedRequest = [1, 5, 0x00, 0x03, 0x00, 0x00];
+		CollectionAssert.AreEqual(expectedRequest, connection.Requests.Single());
+	}
+
+	/// <summary>
+	/// Checks that a write is repeated after a busy response.
+	/// </summary>
+	[TestMethod]
+	public async Task RetryWriteAfterBusyResponse()
+	{
+		int requestCount = 0;
+		var connection = new FakeConnection(request =>
+			++requestCount == 1 ? [1, 0x86, (byte)ModbusError.ServerDeviceBusy] : request);
+		using var client = CreateClient(connection, retryCount: 1);
+		var objects = new ModbusCollection(ModbusObjectType.HoldingRegister);
+		objects.SetUInt16(0x10, 0xbeef);
+
+		await client.Write(1, objects, TestContext.CancellationToken);
+
+		Assert.HasCount(2, connection.Requests);
+		CollectionAssert.AreEqual(connection.Requests[0], connection.Requests[1]);
 	}
 
 	/// <summary>
@@ -522,6 +629,27 @@ public class ModbusClientShould
 		CollectionAssert.AreEqual(expectedRequest, connection.Requests[1]);
 	}
 
+	/// <summary>
+	/// Checks that a write after the switch to single write mode does not try the multiple write
+	/// function again.
+	/// </summary>
+	[TestMethod]
+	public async Task KeepSingleWriteModeForNextWrite()
+	{
+		var connection = new FakeConnection(request =>
+			request[1] == 16 ? [1, 0x90, (byte)ModbusError.IllegalFunction] : request);
+		using var client = CreateClient(connection);
+		var objects = new ModbusCollection(ModbusObjectType.HoldingRegister);
+		objects.SetUInt32(0x10, 0x11112222);
+		await client.Write(1, objects, TestContext.CancellationToken);
+		connection.Requests.Clear();
+
+		await client.Write(1, objects, TestContext.CancellationToken);
+
+		byte[] functionCodes = [.. connection.Requests.Select(r => r[1])];
+		CollectionAssert.AreEqual(new byte[] { 6, 6 }, functionCodes);
+	}
+
 	#endregion Write
 
 	#region Read device identification
@@ -592,6 +720,86 @@ public class ModbusClientShould
 		CollectionAssert.AreEqual(expectedLastRequest, connection.Requests[2]);
 		Assert.AreEqual("V", values[ModbusDeviceIdentificationObject.VendorName]);
 		Assert.AreEqual("url", values[ModbusDeviceIdentificationObject.VendorUrl]);
+	}
+
+	/// <summary>
+	/// Checks that the extended category is read from the first private object if a device
+	/// rejects starting at object 0.
+	/// </summary>
+	[TestMethod]
+	public async Task ReadExtendedDeviceIdentificationFromFirstPrivateObjectWhenZeroRejected()
+	{
+		byte[] basicResponse =
+		[
+			1, 43, 14, 1,
+			0x03,   // Conformity level: extended identification, stream access only
+			0x00, 0x00, 1,
+			0x00, 1, (byte)'V'
+		];
+		byte[] regularResponse = [1, 43, 14, 2, 0x03, 0x00, 0x00, 1, 0x03, 1, (byte)'u'];
+		byte[] extendedResponse = [1, 43, 14, 3, 0x03, 0x00, 0x00, 1, 0x80, 1, (byte)'x'];
+		var connection = new FakeConnection(request => (request[3], request[4]) switch
+		{
+			(1, _) => basicResponse,
+			(2, _) => regularResponse,
+			(3, 0) => [1, 0xab, (byte)ModbusError.IllegalDataAddress],
+			_ => extendedResponse
+		});
+		using var client = CreateClient(connection);
+
+		var values = await client.ReadDeviceIdentification(1, TestContext.CancellationToken);
+
+		byte[] expectedLastRequest =
+			[1, 43, 14, 3, (byte)ModbusDeviceIdentificationObject.FirstPrivateObject];
+		CollectionAssert.AreEqual(expectedLastRequest, connection.Requests[^1]);
+		Assert.AreEqual("x", values[ModbusDeviceIdentificationObject.FirstPrivateObject]);
+	}
+
+	/// <summary>
+	/// Checks that the device identification is continued at the next object ID while the device
+	/// indicates that more objects follow.
+	/// </summary>
+	[TestMethod]
+	public async Task ContinueDeviceIdentificationAtNextObjectId()
+	{
+		byte[] firstResponse =
+		[
+			1, 43, 14, 1, 0x01,
+			0xff,   // More follows: yes
+			0x02,   // Next object ID
+			2,
+			0x00, 1, (byte)'A',
+			0x01, 1, (byte)'B'
+		];
+		byte[] secondResponse = [1, 43, 14, 1, 0x01, 0x00, 0x00, 1, 0x02, 1, (byte)'C'];
+		var connection = new FakeConnection(request => request[4] == 0 ? firstResponse : secondResponse);
+		using var client = CreateClient(connection);
+
+		var values = await client.ReadDeviceIdentification(1, TestContext.CancellationToken);
+
+		Assert.HasCount(2, connection.Requests);
+		CollectionAssert.AreEqual(new byte[] { 1, 43, 14, 1, 0x02 }, connection.Requests[1]);
+		Assert.AreEqual("A", values[ModbusDeviceIdentificationObject.VendorName]);
+		Assert.AreEqual("C", values[ModbusDeviceIdentificationObject.MajorMinorRevision]);
+	}
+
+	/// <summary>
+	/// Checks that a device identification request is repeated after a busy response.
+	/// </summary>
+	[TestMethod]
+	public async Task RetryDeviceIdentificationAfterBusyResponse()
+	{
+		int requestCount = 0;
+		var connection = new FakeConnection(_ =>
+			++requestCount == 1 ?
+				[1, 0xab, (byte)ModbusError.ServerDeviceBusy] :
+				[1, 43, 14, 1, 0x01, 0x00, 0x00, 1, 0x00, 1, (byte)'V']);
+		using var client = CreateClient(connection, retryCount: 1);
+
+		var values = await client.ReadDeviceIdentification(1, TestContext.CancellationToken);
+
+		Assert.HasCount(2, connection.Requests);
+		Assert.AreEqual("V", values[ModbusDeviceIdentificationObject.VendorName]);
 	}
 
 	#endregion Read device identification
@@ -827,6 +1035,50 @@ public class ModbusClientShould
 	}
 
 	#endregion Dispose
+
+	#region Load
+
+	/// <summary>
+	/// Checks that the load is the busy time of the connection in relation to the elapsed time.
+	/// </summary>
+	[TestMethod]
+	public async Task ReportBusyTimeShareAsLoad()
+	{
+		var connection = new FakeConnection(request => MakeRegisterReadResponse(request));
+		using var client = CreateClient(connection, idleTimeout: Timeout.InfiniteTimeSpan);
+		await client.Read(ModbusObjectType.HoldingRegister, 1, new ModbusRange(0), TestContext.CancellationToken);
+		client.GetLoad();
+		var stopwatch = Stopwatch.StartNew();
+		connection.BusyTimeUs = 1000;
+		await Task.Delay(100, TestContext.CancellationToken);
+		double minElapsedUs = stopwatch.Elapsed.TotalMicroseconds;
+
+		double load = client.GetLoad();
+
+		// The client measures from before the stopwatch started to after it was read
+		Assert.IsGreaterThan(0.0, load);
+		Assert.IsLessThanOrEqualTo(1000 / minElapsedUs, load);
+	}
+
+	/// <summary>
+	/// Checks that each call reports only the busy time since the previous call.
+	/// </summary>
+	[TestMethod]
+	public async Task ResetLoadAfterReporting()
+	{
+		var connection = new FakeConnection(request => MakeRegisterReadResponse(request));
+		using var client = CreateClient(connection, idleTimeout: Timeout.InfiniteTimeSpan);
+		await client.Read(ModbusObjectType.HoldingRegister, 1, new ModbusRange(0), TestContext.CancellationToken);
+		connection.BusyTimeUs = 1000;
+		client.GetLoad();
+		await Task.Delay(10, TestContext.CancellationToken);
+
+		double load = client.GetLoad();
+
+		Assert.AreEqual(0.0, load);
+	}
+
+	#endregion Load
 
 	#region Properties
 

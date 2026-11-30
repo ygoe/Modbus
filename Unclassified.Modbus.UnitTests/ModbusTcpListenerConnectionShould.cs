@@ -99,15 +99,78 @@ public class ModbusTcpListenerConnectionShould
 	}
 
 	/// <summary>
-	/// Checks that an invalid length in the header closes the connection.
+	/// Checks that a length in the header below the device ID and function code, or above the
+	/// maximum request, closes the connection.
 	/// </summary>
 	[TestMethod]
-	public async Task CloseConnectionAfterInvalidLength()
+	[DataRow(1)]
+	[DataRow(255)]
+	[DataRow(256)]
+	public async Task CloseConnectionAfterInvalidLength(int length)
 	{
 		using var tcpClient = await ConnectRaw();
 		var stream = tcpClient.GetStream();
 
-		await stream.WriteAsync((byte[])[0x00, 0x01, 0x00, 0x00, 0x01, 0x00], TestContext.CancellationToken);
+		await stream.WriteAsync(
+			(byte[])[0x00, 0x01, 0x00, 0x00, (byte)(length >> 8), (byte)(length & 0xff)],
+			TestContext.CancellationToken);
+
+		await AssertClosed(stream);
+	}
+
+	/// <summary>
+	/// Checks that a request of the maximum length is handled.
+	/// </summary>
+	[TestMethod]
+	public async Task HandleRequestOfMaxLength()
+	{
+		handler.InputRegisters[5] = 0x0505;
+		using var tcpClient = await ConnectRaw();
+		var stream = tcpClient.GetStream();
+		byte[] body = new byte[254];
+		((byte[])[1, 4, 0x00, 0x05, 0x00, 0x01]).CopyTo(body, 0);
+
+		await stream.WriteAsync(MakeFrame(0x0001, body), TestContext.CancellationToken);
+		byte[] response = await ReadExactly(stream, 11);
+
+		CollectionAssert.AreEqual(MakeFrame(0x0001, [1, 4, 2, 0x05, 0x05]), response);
+	}
+
+	/// <summary>
+	/// Checks that no response is sent when the handler returns no response, and that the
+	/// connection stays usable.
+	/// </summary>
+	[TestMethod]
+	public async Task SendNoResponseWhenHandlerReturnsNone()
+	{
+		var silentHandler = new SilentRequestHandler();
+		silentHandler.InputRegisters[5] = 0x0505;
+		await ReplaceListener(silentHandler);
+		using var tcpClient = await ConnectRaw();
+		var stream = tcpClient.GetStream();
+
+		await stream.WriteAsync(
+			(byte[])[
+				.. MakeFrame(0x0001, [1, 8, 0x00, 0x00, 0x00, 0x00]),
+				.. MakeFrame(0x0002, [1, 4, 0x00, 0x05, 0x00, 0x01])
+			],
+			TestContext.CancellationToken);
+		byte[] response = await ReadExactly(stream, 11);
+
+		CollectionAssert.AreEqual(MakeFrame(0x0002, [1, 4, 2, 0x05, 0x05]), response);
+	}
+
+	/// <summary>
+	/// Checks that the connection is closed when the handler throws an exception.
+	/// </summary>
+	[TestMethod]
+	public async Task CloseConnectionWhenHandlerThrows()
+	{
+		await ReplaceListener(new ThrowingRequestHandler());
+		using var tcpClient = await ConnectRaw();
+		var stream = tcpClient.GetStream();
+
+		await stream.WriteAsync(MakeFrame(0x0001, [1, 4, 0x00, 0x00, 0x00, 0x01]), TestContext.CancellationToken);
 
 		await AssertClosed(stream);
 	}
@@ -159,6 +222,27 @@ public class ModbusTcpListenerConnectionShould
 
 		await AssertClosed(stream);
 		Assert.IsNull(listener.LocalEndPoint);
+	}
+
+	/// <summary>
+	/// Checks that stopping the listener without cancellation waits until the clients disconnect.
+	/// </summary>
+	[TestMethod]
+	public async Task WaitForClientsToDisconnectWhenStopped()
+	{
+		handler.InputRegisters[0] = 0;
+		var tcpClient = await ConnectRaw();
+		var stream = tcpClient.GetStream();
+		await stream.WriteAsync(MakeFrame(0x0001, [1, 4, 0x00, 0x00, 0x00, 0x01]), TestContext.CancellationToken);
+		await ReadExactly(stream, 11);
+
+		var stopTask = listener.StopAsync(CancellationToken.None);
+		var delayTask = Task.Delay(200, TestContext.CancellationToken);
+		var firstTask = await Task.WhenAny(stopTask, delayTask);
+		tcpClient.Dispose();
+
+		Assert.AreSame(delayTask, firstTask);
+		await stopTask.WaitAsync(NetworkTimeout, TestContext.CancellationToken);
 	}
 
 	#endregion Raw connections
@@ -217,6 +301,43 @@ public class ModbusTcpListenerConnectionShould
 			CancellationToken cancellationToken = default)
 		{
 			return Task.FromResult(-1);
+		}
+	}
+
+	/// <summary>
+	/// A request handler that sends no response to diagnostics requests (function code 8) and
+	/// serves other requests from memory.
+	/// </summary>
+	private class SilentRequestHandler : MemoryRequestHandler
+	{
+		/// <summary>
+		/// Returns no response to diagnostics requests and handles other requests.
+		/// </summary>
+		public override Task<int> HandleRequest(
+			ReadOnlyMemory<byte> requestBody,
+			Memory<byte> responseBody,
+			CancellationToken cancellationToken = default)
+		{
+			if (requestBody.Span[1] == 8)
+				return Task.FromResult(0);
+			return base.HandleRequest(requestBody, responseBody, cancellationToken);
+		}
+	}
+
+	/// <summary>
+	/// A request handler that throws an exception for every request.
+	/// </summary>
+	private class ThrowingRequestHandler : ModbusRequestHandler
+	{
+		/// <summary>
+		/// Throws an <see cref="InvalidOperationException"/>.
+		/// </summary>
+		public override Task<int> HandleRequest(
+			ReadOnlyMemory<byte> requestBody,
+			Memory<byte> responseBody,
+			CancellationToken cancellationToken = default)
+		{
+			throw new InvalidOperationException("Test");
 		}
 	}
 

@@ -34,6 +34,18 @@ internal class ModbusTcpConnection : IModbusConnection
 	/// </remarks>
 	private static int lastTransactionId;
 
+	/// <summary>
+	/// Gets or sets the transaction ID of the last request on any connection.
+	/// </summary>
+	/// <remarks>
+	/// Tests set it to reach the wrap-around of the 16-bit transaction ID.
+	/// </remarks>
+	internal static int LastTransactionId
+	{
+		get => Volatile.Read(ref lastTransactionId);
+		set => Volatile.Write(ref lastTransactionId, value);
+	}
+
 	private readonly ILogger? logger;
 	private TcpClient? tcpClient;
 	private bool ignoreTransactionIdMismatch;

@@ -82,6 +82,18 @@ public class ModbusSerialConnectionShould
 	}
 
 	/// <summary>
+	/// Checks that a device identification response without objects ends after its header.
+	/// </summary>
+	[TestMethod]
+	public void EndDeviceIdentificationWithoutObjectsAfterHeader()
+	{
+		int length = ModbusSerialConnection.GetResponseBodyLength(
+			[1, 43, 14, 1, 0x01, 0x00, 0x00, 0]);
+
+		Assert.AreEqual(8, length);
+	}
+
+	/// <summary>
 	/// Checks that the length of a device identification response is unknown until the
 	/// header and each object's length are received.
 	/// </summary>
@@ -119,4 +131,19 @@ public class ModbusSerialConnectionShould
 	}
 
 	#endregion ExtractResponseBody
+
+	#region MakeMessageFrame
+
+	/// <summary>
+	/// Checks that the CRC is appended to the request body with the low byte first.
+	/// </summary>
+	[TestMethod]
+	public void AppendCrcLowByteFirst()
+	{
+		byte[] frame = ModbusSerialConnection.MakeMessageFrame([1, 3, 0x00, 0x00, 0x00, 0x0a]).ToArray();
+
+		CollectionAssert.AreEqual(new byte[] { 1, 3, 0x00, 0x00, 0x00, 0x0a, 0xc5, 0xcd }, frame);
+	}
+
+	#endregion MakeMessageFrame
 }

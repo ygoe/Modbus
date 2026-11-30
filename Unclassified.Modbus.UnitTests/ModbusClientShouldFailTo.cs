@@ -115,6 +115,52 @@ public class ModbusClientShouldFailTo
 		Assert.HasCount(1, connection.Requests);
 	}
 
+	/// <summary>
+	/// Checks that a cancelled request is reported as cancelled, not as a timeout, and is not
+	/// retried.
+	/// </summary>
+	[TestMethod]
+	public async Task ReadWhenCancelled()
+	{
+		var connection = new FakeConnection(request => MakeRegisterReadResponse(request))
+		{
+			IsUnanswered = _ => true
+		};
+		using var client = CreateClient(connection, retryCount: 3);
+		using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(50));
+
+		await Assert.ThrowsAsync<OperationCanceledException>(
+			() => client.Read(ModbusObjectType.HoldingRegister, 1, new ModbusRange(0), cts.Token));
+
+		Assert.HasCount(1, connection.Requests);
+	}
+
+	/// <summary>
+	/// Checks that requests of a disposed client are rejected without connecting.
+	/// </summary>
+	[TestMethod]
+	[DynamicData(nameof(Requests))]
+	public async Task SendRequestAfterDispose(Func<ModbusClient, Task> sendRequest)
+	{
+		var connection = new FakeConnection(request => request);
+		var client = CreateClient(connection);
+		client.Dispose();
+
+		await Assert.ThrowsExactlyAsync<ObjectDisposedException>(() => sendRequest(client));
+
+		Assert.AreEqual(0, connection.OpenCount);
+	}
+
+	/// <summary>
+	/// Sends a read, a write and a device identification request.
+	/// </summary>
+	public static IEnumerable<object[]> Requests =>
+	[
+		[(Func<ModbusClient, Task>)(c => c.Read(ModbusObjectType.HoldingRegister, 1, new ModbusRange(0)))],
+		[(Func<ModbusClient, Task>)(c => c.Write(1, new ModbusCollection([new ModbusCoil { Address = 0 }])))],
+		[(Func<ModbusClient, Task>)(c => c.ReadDeviceIdentification(1))]
+	];
+
 	#endregion Read
 
 	#region Write
@@ -139,7 +185,103 @@ public class ModbusClientShouldFailTo
 		Assert.IsTrue(connection.IsOpen);
 	}
 
+	/// <summary>
+	/// Checks that a different confirmed coil state is reported.
+	/// </summary>
+	[TestMethod]
+	public async Task WriteCoilWithOtherStateConfirmed()
+	{
+		var connection = new FakeConnection(_ => [1, 5, 0x00, 0x03, 0x00, 0x00]);
+		using var client = CreateClient(connection);
+		var objects = new ModbusCollection(ModbusObjectType.Coil);
+		objects.SetState(3, true);
+
+		var ex = await Assert.ThrowsExactlyAsync<ModbusException>(
+			() => client.Write(1, objects, TestContext.CancellationToken));
+
+		Assert.AreEqual(ModbusError.WriteMismatch, ex.Code);
+	}
+
+	/// <summary>
+	/// Checks that a multiple write confirmation of zero objects is reported instead of writing
+	/// the same objects again.
+	/// </summary>
+	[TestMethod]
+	public async Task WriteWithZeroObjectsConfirmed()
+	{
+		var connection = new FakeConnection(_ => [1, 16, 0x00, 0x10, 0x00, 0x00]);
+		using var client = CreateClient(connection, retryCount: 3);
+		var objects = new ModbusCollection(ModbusObjectType.HoldingRegister);
+		objects.SetUInt32(0x10, 0x11112222);
+
+		var ex = await Assert.ThrowsExactlyAsync<ModbusException>(
+			() => client.Write(1, objects, TestContext.CancellationToken));
+
+		Assert.AreEqual(ModbusError.WriteMismatch, ex.Code);
+		Assert.HasCount(1, connection.Requests);
+	}
+
 	#endregion Write
+
+	#region Read device identification
+
+	/// <summary>
+	/// Checks that a next object ID that does not advance is reported instead of reading in an
+	/// endless loop.
+	/// </summary>
+	[TestMethod]
+	public async Task ReadDeviceIdentificationWithNextObjectIdNotAdvancing()
+	{
+		var connection = new FakeConnection(_ =>
+			[
+				1, 43, 14, 1, 0x01,
+				0xff,   // More follows: yes
+				0x00,   // Next object ID
+				1, 0x00, 1, (byte)'V'
+			]);
+		using var client = CreateClient(connection);
+
+		var ex = await Assert.ThrowsExactlyAsync<ModbusException>(
+			() => client.ReadDeviceIdentification(1, TestContext.CancellationToken));
+
+		Assert.AreEqual(ModbusError.ReadDeviceIdentificationLoop, ex.Code);
+		Assert.HasCount(1, connection.Requests);
+	}
+
+	/// <summary>
+	/// Checks that the error code of an exception response that echoes the MEI type before it is
+	/// taken from the following byte.
+	/// </summary>
+	[TestMethod]
+	public async Task ReadDeviceIdentificationWithErrorCodeAfterMeiType()
+	{
+		var connection = new FakeConnection(
+			_ => [1, 0xab, 14, (byte)ModbusError.IllegalDataAddress]);
+		using var client = CreateClient(connection);
+
+		var ex = await Assert.ThrowsExactlyAsync<ModbusException>(
+			() => client.ReadDeviceIdentification(1, TestContext.CancellationToken));
+
+		Assert.AreEqual(ModbusError.IllegalDataAddress, ex.Code);
+	}
+
+	/// <summary>
+	/// Checks that an object whose value is shorter than its length is reported as incomplete.
+	/// </summary>
+	[TestMethod]
+	public async Task ReadDeviceIdentificationWithTruncatedObject()
+	{
+		var connection = new FakeConnection(
+			_ => [1, 43, 14, 1, 0x01, 0x00, 0x00, 1, 0x00, 5, (byte)'A', (byte)'B']);
+		using var client = CreateClient(connection);
+
+		var ex = await Assert.ThrowsExactlyAsync<ModbusException>(
+			() => client.ReadDeviceIdentification(1, TestContext.CancellationToken));
+
+		Assert.AreEqual(ModbusError.IncompleteResponse, ex.Code);
+	}
+
+	#endregion Read device identification
 
 	#region Response checks
 

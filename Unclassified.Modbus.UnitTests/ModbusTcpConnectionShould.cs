@@ -125,7 +125,74 @@ public class ModbusTcpConnectionShould
 		Assert.IsGreaterThan(firstTransactionId, secondTransactionId);
 	}
 
+	/// <summary>
+	/// Checks that the transaction ID continues at 0 after 0xffff.
+	/// </summary>
+	[TestMethod, DoNotParallelize]
+	public async Task WrapTransactionIdAfterMaximum()
+	{
+		int originalTransactionId = ModbusTcpConnection.LastTransactionId;
+		try
+		{
+			ModbusTcpConnection.LastTransactionId = 0xffff;
+
+			ushort transactionId = await ReadWithNewClient();
+
+			Assert.AreEqual((ushort)0, transactionId);
+		}
+		finally
+		{
+			ModbusTcpConnection.LastTransactionId = originalTransactionId;
+		}
+	}
+
+	/// <summary>
+	/// Checks that a response with another transaction ID is accepted if transaction IDs are
+	/// ignored.
+	/// </summary>
+	[TestMethod]
+	public async Task AcceptOtherTransactionIdWhenIgnored()
+	{
+		using var client = server.CreateClient(ignoreTransactionIdMismatch: true);
+		var readTask = server.ReadRegister(client);
+		using var serverClient = await server.Accept();
+		var stream = serverClient.GetStream();
+		ushort transactionId = await ScriptedServer.ReadRequest(stream);
+
+		await stream.WriteAsync(
+			MakeFrame(unchecked((ushort)(transactionId + 100)), responseBody),
+			TestContext.CancellationToken);
+
+		Assert.AreEqual((ushort)0x0505, await readTask);
+	}
+
 	#endregion Transaction IDs
+
+	#region Connection loss
+
+	/// <summary>
+	/// Checks that the request is repeated on a new connection after the server closed the
+	/// connection while the client waited for the response.
+	/// </summary>
+	[TestMethod]
+	public async Task ReconnectAfterServerClosedConnection()
+	{
+		using var client = server.CreateClient(retryCount: 1);
+		var readTask = server.ReadRegister(client);
+		using (var firstServerClient = await server.Accept())
+		{
+			await ScriptedServer.ReadRequest(firstServerClient.GetStream());
+		}
+
+		using var serverClient = await server.Accept();
+		var stream = serverClient.GetStream();
+		ushort transactionId = await ScriptedServer.ReadRequest(stream);
+		await stream.WriteAsync(MakeFrame(transactionId, responseBody), TestContext.CancellationToken);
+
+		Assert.AreEqual((ushort)0x0505, await readTask);
+	}
+
+	#endregion Connection loss
 
 	#region Late responses
 
@@ -243,6 +310,33 @@ public class ModbusTcpConnectionShould
 
 		await Assert.ThrowsExactlyAsync<ModbusException>(() => readTask);
 		await AssertClosed(stream);
+	}
+
+	/// <summary>
+	/// Checks that the shortest and the longest valid frame lengths are accepted.
+	/// </summary>
+	[TestMethod]
+	[DataRow(2)]
+	[DataRow(254)]
+	public async Task AcceptFrameLengthLimits(int bodyLength)
+	{
+		byte[] body = [.. Enumerable.Range(0, bodyLength).Select(i => (byte)i)];
+		var connection = await server.Connect();
+		try
+		{
+			using var serverClient = await server.Accept();
+			var stream = serverClient.GetStream();
+			var responseTask = SendRequest(connection, NetworkTimeout);
+			ushort transactionId = await ScriptedServer.ReadRequest(stream);
+
+			await stream.WriteAsync(MakeFrame(transactionId, body), TestContext.CancellationToken);
+
+			CollectionAssert.AreEqual(body, await responseTask);
+		}
+		finally
+		{
+			connection.Close();
+		}
 	}
 
 	#endregion Frame header

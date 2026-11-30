@@ -41,5 +41,21 @@ internal static class RequestHandlerHelper
 		return request;
 	}
 
+	/// <summary>
+	/// Creates a request body that writes 0 to the specified number of holding registers from
+	/// address 0.
+	/// </summary>
+	public static byte[] MakeWriteRegistersRequest(int count)
+	{
+		int byteCount = count * 2;
+		byte[] request = new byte[7 + byteCount];
+		request[0] = 1;
+		request[1] = 16;   // WriteHoldingRegisters
+		request[4] = (byte)(count >> 8);
+		request[5] = (byte)(count & 0xff);
+		request[6] = (byte)(byteCount & 0xff);
+		return request;
+	}
+
 	#endregion Public methods
 }

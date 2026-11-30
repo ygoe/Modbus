@@ -83,8 +83,10 @@ public readonly struct ModbusRange
 	/// <param name="startAddress">The address of the first object.</param>
 	/// <param name="count">The number of 16-bit integer values to cover.</param>
 	/// <returns>The <see cref="ModbusRange"/> instance.</returns>
+	/// <exception cref="ArgumentOutOfRangeException">The <paramref name="count"/> is less than 1 or
+	///   the values do not fit into the address space.</exception>
 	public static ModbusRange ForInt16(ushort startAddress, int count) =>
-		new(startAddress, (ushort)(startAddress + count - 1));
+		ForObjectCount(startAddress, count, nameof(count));
 
 	/// <summary>
 	/// Creates a new <see cref="ModbusRange"/> for 32-bit integer values.
@@ -92,8 +94,10 @@ public readonly struct ModbusRange
 	/// <param name="startAddress">The address of the first object.</param>
 	/// <param name="count">The number of 32-bit integer values to cover.</param>
 	/// <returns>The <see cref="ModbusRange"/> instance.</returns>
+	/// <exception cref="ArgumentOutOfRangeException">The <paramref name="count"/> is less than 1 or
+	///   the values do not fit into the address space.</exception>
 	public static ModbusRange ForInt32(ushort startAddress, int count) =>
-		new(startAddress, (ushort)(startAddress + count * 2 - 1));
+		ForObjectCount(startAddress, count * 2L, nameof(count));
 
 	/// <summary>
 	/// Creates a new <see cref="ModbusRange"/> for 64-bit integer values.
@@ -101,8 +105,10 @@ public readonly struct ModbusRange
 	/// <param name="startAddress">The address of the first object.</param>
 	/// <param name="count">The number of 64-bit integer values to cover.</param>
 	/// <returns>The <see cref="ModbusRange"/> instance.</returns>
+	/// <exception cref="ArgumentOutOfRangeException">The <paramref name="count"/> is less than 1 or
+	///   the values do not fit into the address space.</exception>
 	public static ModbusRange ForInt64(ushort startAddress, int count) =>
-		new(startAddress, (ushort)(startAddress + count * 4 - 1));
+		ForObjectCount(startAddress, count * 4L, nameof(count));
 
 	/// <summary>
 	/// Creates a new <see cref="ModbusRange"/> for single precision floating point values.
@@ -110,8 +116,10 @@ public readonly struct ModbusRange
 	/// <param name="startAddress">The address of the first object.</param>
 	/// <param name="count">The number of single precision floating point values to cover.</param>
 	/// <returns>The <see cref="ModbusRange"/> instance.</returns>
+	/// <exception cref="ArgumentOutOfRangeException">The <paramref name="count"/> is less than 1 or
+	///   the values do not fit into the address space.</exception>
 	public static ModbusRange ForSingle(ushort startAddress, int count) =>
-		new(startAddress, (ushort)(startAddress + count * 2 - 1));
+		ForObjectCount(startAddress, count * 2L, nameof(count));
 
 	/// <summary>
 	/// Creates a new <see cref="ModbusRange"/> for double precision floating point values.
@@ -119,8 +127,10 @@ public readonly struct ModbusRange
 	/// <param name="startAddress">The address of the first object.</param>
 	/// <param name="count">The number of double precision floating point values to cover.</param>
 	/// <returns>The <see cref="ModbusRange"/> instance.</returns>
+	/// <exception cref="ArgumentOutOfRangeException">The <paramref name="count"/> is less than 1 or
+	///   the values do not fit into the address space.</exception>
 	public static ModbusRange ForDouble(ushort startAddress, int count) =>
-		new(startAddress, (ushort)(startAddress + count * 4 - 1));
+		ForObjectCount(startAddress, count * 4L, nameof(count));
 
 	/// <summary>
 	/// Creates a new <see cref="ModbusRange"/> for a single-byte character string value.
@@ -128,8 +138,10 @@ public readonly struct ModbusRange
 	/// <param name="startAddress">The address of the first object.</param>
 	/// <param name="length">The length of the string to cover.</param>
 	/// <returns>The <see cref="ModbusRange"/> instance.</returns>
+	/// <exception cref="ArgumentOutOfRangeException">The <paramref name="length"/> is less than 1 or
+	///   the string does not fit into the address space.</exception>
 	public static ModbusRange ForString8(ushort startAddress, int length) =>
-		new(startAddress, (ushort)(startAddress + (length + 1) / 2 - 1));
+		ForObjectCount(startAddress, (length + 1L) / 2, nameof(length));
 
 	/// <summary>
 	/// Creates a new <see cref="ModbusRange"/> for a double-byte character string value.
@@ -137,8 +149,26 @@ public readonly struct ModbusRange
 	/// <param name="startAddress">The address of the first object.</param>
 	/// <param name="length">The length of the string to cover.</param>
 	/// <returns>The <see cref="ModbusRange"/> instance.</returns>
+	/// <exception cref="ArgumentOutOfRangeException">The <paramref name="length"/> is less than 1 or
+	///   the string does not fit into the address space.</exception>
 	public static ModbusRange ForString16(ushort startAddress, int length) =>
-		new(startAddress, (ushort)(startAddress + length - 1));
+		ForObjectCount(startAddress, length, nameof(length));
+
+	/// <summary>
+	/// Creates a new <see cref="ModbusRange"/> for a number of objects.
+	/// </summary>
+	/// <param name="startAddress">The address of the first object.</param>
+	/// <param name="objectCount">The number of objects to cover.</param>
+	/// <param name="paramName">The name of the caller's parameter that the count is derived from.</param>
+	/// <returns>The <see cref="ModbusRange"/> instance.</returns>
+	private static ModbusRange ForObjectCount(ushort startAddress, long objectCount, string paramName)
+	{
+		if (objectCount < 1 || startAddress + objectCount - 1 > ushort.MaxValue)
+			throw new ArgumentOutOfRangeException(
+				paramName,
+				$"{objectCount} objects starting at address {startAddress} do not fit into the address space.");
+		return new(startAddress, (ushort)(startAddress + objectCount - 1));
+	}
 
 	#endregion Instance creation methods
 

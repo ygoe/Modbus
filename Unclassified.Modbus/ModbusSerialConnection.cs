@@ -189,7 +189,10 @@ internal class ModbusSerialConnection : IModbusConnection
 		}
 	}
 
-	private static ReadOnlyMemory<byte> MakeMessageFrame(ReadOnlySpan<byte> requestBody)
+	/// <summary>
+	/// Creates an RTU message frame from a request body by appending its CRC.
+	/// </summary>
+	internal static ReadOnlyMemory<byte> MakeMessageFrame(ReadOnlySpan<byte> requestBody)
 	{
 		byte[] bytes = new byte[requestBody.Length + 2];
 		requestBody.CopyTo(bytes);
