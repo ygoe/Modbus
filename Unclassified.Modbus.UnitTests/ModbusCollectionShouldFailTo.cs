@@ -97,5 +97,45 @@ public class ModbusCollectionShouldFailTo
 			() => collection.SetString8(0, "AB", Encoding.UTF8));
 	}
 
+	/// <summary>
+	/// Checks that values that run past the end of the address space are rejected without
+	/// changing any object.
+	/// </summary>
+	[TestMethod]
+	[DynamicData(nameof(SettersPastAddressSpace))]
+	public void SetValuePastAddressSpace(Action<ModbusCollection> setValue)
+	{
+		var collection = new ModbusCollection(ModbusObjectType.HoldingRegister);
+		collection.SetUInt16(0xfffe, 7);
+
+		Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => setValue(collection));
+
+		Assert.AreEqual(1, collection.Count);
+		Assert.AreEqual(7, collection.GetUInt16(0xfffe));
+	}
+
+	/// <summary>
+	/// Sets values that start at 0xfffe or before and end after 0xffff.
+	/// </summary>
+	public static IEnumerable<object[]> SettersPastAddressSpace =>
+	[
+		[(Action<ModbusCollection>)(c => c.SetUInt16(0x10000, 1))],
+		[(Action<ModbusCollection>)(c => c.SetUInt32(0xffff, 1))],
+		[(Action<ModbusCollection>)(c => c.SetUInt64(0xfffd, 1))],
+		[(Action<ModbusCollection>)(c => c.SetString8(0xfffe, "ABCDE"))],
+		[(Action<ModbusCollection>)(c => c.SetString16(0xfffe, "ABC"))]
+	];
+
+	/// <summary>
+	/// Checks that a negative address is rejected.
+	/// </summary>
+	[TestMethod]
+	public void SetStateAtNegativeAddress()
+	{
+		var collection = new ModbusCollection(ModbusObjectType.Coil);
+
+		Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => collection.SetState(-1, true));
+	}
+
 	#endregion Typed values
 }

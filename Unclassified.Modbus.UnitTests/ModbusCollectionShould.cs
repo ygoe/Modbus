@@ -277,5 +277,18 @@ public class ModbusCollectionShould
 		Assert.AreEqual(text, collection.GetString16(0, 2));
 	}
 
+	/// <summary>
+	/// Checks that a value whose last register is at address 0xffff is stored.
+	/// </summary>
+	[TestMethod]
+	public void StoreUInt64EndingAtLastAddress()
+	{
+		var collection = new ModbusCollection(ModbusObjectType.HoldingRegister);
+
+		collection.SetUInt64(0xfffc, 0x0001_0002_0003_0004);
+
+		Assert.AreEqual(0x0001_0002_0003_0004UL, collection.GetUInt64(0xfffc));
+	}
+
 	#endregion Typed values
 }

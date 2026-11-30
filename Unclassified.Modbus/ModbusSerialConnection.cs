@@ -77,6 +77,7 @@ internal class ModbusSerialConnection : IModbusConnection
 
 		// Wait for a response
 		int bufferUsed = 0;
+		int responseLength;
 		while (true)
 		{
 			int readBytes = await serialPort.ReadAsync(buffer.AsMemory(bufferUsed), cancellationToken).NoSync();
@@ -88,11 +89,11 @@ internal class ModbusSerialConnection : IModbusConnection
 			if (logger?.IsEnabled(LogLevel.Trace) == true)
 				logger?.LogTrace("Received: {HexData}", buffer.AsSpan(0, bufferUsed).ToHexString());
 
-			int responseLength = GetResponseBodyLength(buffer.AsSpan(0, bufferUsed));
+			responseLength = GetResponseBodyLength(buffer.AsSpan(0, bufferUsed));
 			if (responseLength != -1 && bufferUsed >= responseLength + 2)
 				break;
 		}
-		return ExtractResponseBody(buffer.AsSpan(0, bufferUsed)).ToArray();
+		return ExtractResponseBody(buffer.AsSpan(0, bufferUsed), responseLength, logger).ToArray();
 	}
 
 	/// <summary>
@@ -101,6 +102,8 @@ internal class ModbusSerialConnection : IModbusConnection
 	/// <param name="received">The bytes received so far, starting with the device ID.</param>
 	/// <returns>The length of the response body without the CRC, or -1 if more bytes are needed
 	///   to determine it.</returns>
+	/// <exception cref="ModbusException">With <see cref="ModbusError.FunctionCodeMismatch"/> for a
+	///   function code that the client does not send.</exception>
 	internal static int GetResponseBodyLength(ReadOnlySpan<byte> received)
 	{
 		if (received.Length < 3)
@@ -151,7 +154,10 @@ internal class ModbusSerialConnection : IModbusConnection
 					}
 					break;
 				default:
-					throw new NotImplementedException($"The Modbus function {functionCode} is not implemented.");
+					// The client sends no other functions, so the response cannot belong to the request
+					throw new ModbusException(
+						ModbusError.FunctionCodeMismatch,
+						$"Response function code ({functionCode}) is not supported.");
 			}
 		}
 		else
@@ -194,11 +200,31 @@ internal class ModbusSerialConnection : IModbusConnection
 		return bytes;
 	}
 
-	private ReadOnlySpan<byte> ExtractResponseBody(ReadOnlySpan<byte> response)
+	/// <summary>
+	/// Checks the CRC of a received response frame and returns its body.
+	/// </summary>
+	/// <param name="received">The bytes received so far, starting with the device ID.</param>
+	/// <param name="responseLength">The length of the response body without the CRC, from
+	///   <see cref="GetResponseBodyLength"/>.</param>
+	/// <param name="logger">The logger instance.</param>
+	/// <returns>The response body without the CRC.</returns>
+	/// <remarks>
+	/// Bytes received after the CRC, such as line noise or the start of other traffic, belong to no
+	/// response and are ignored.
+	/// </remarks>
+	/// <exception cref="ModbusException">With <see cref="ModbusError.CrcMismatch"/>.</exception>
+	internal static ReadOnlySpan<byte> ExtractResponseBody(
+		ReadOnlySpan<byte> received,
+		int responseLength,
+		ILogger? logger)
 	{
-		var responseBody = response[..^2];
+		if (received.Length > responseLength + 2 && logger?.IsEnabled(LogLevel.Debug) == true)
+			logger?.LogDebug(
+				"Ignoring {IgnoredLength} bytes received after the response",
+				received.Length - responseLength - 2);
+		var responseBody = received[..responseLength];
 		// CRC bytes are little-endian
-		ushort crc = (ushort)(response[^1] << 8 | response[^2]);
+		ushort crc = (ushort)(received[responseLength + 1] << 8 | received[responseLength]);
 		ushort computedCrc = Crc16.ComputeChecksum(responseBody);
 		if (crc != computedCrc)
 		{

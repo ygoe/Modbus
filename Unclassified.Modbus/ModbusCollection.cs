@@ -218,9 +218,11 @@ public class ModbusCollection : ICollection<IModbusObject>
 	/// </summary>
 	/// <param name="address">The address of the object to set.</param>
 	/// <param name="state">The new bit value.</param>
+	/// <exception cref="ArgumentOutOfRangeException">The objects do not fit into the address space.</exception>
 	public void SetState(int address, bool state)
 	{
 		CheckStateObjectType();
+		CheckAddressRange(address, 1);
 		Set(CreateStateObject(address, state));
 	}
 
@@ -230,9 +232,11 @@ public class ModbusCollection : ICollection<IModbusObject>
 	/// </summary>
 	/// <param name="address">The address of the object to set.</param>
 	/// <param name="value">The new value.</param>
+	/// <exception cref="ArgumentOutOfRangeException">The objects do not fit into the address space.</exception>
 	public void SetUInt16(int address, ushort value)
 	{
 		CheckValueObjectType();
+		CheckAddressRange(address, 1);
 		Set(CreateValueObject(address, value));
 	}
 
@@ -250,9 +254,11 @@ public class ModbusCollection : ICollection<IModbusObject>
 	/// </summary>
 	/// <param name="address">The address of the object to set.</param>
 	/// <param name="value">The new value.</param>
+	/// <exception cref="ArgumentOutOfRangeException">The objects do not fit into the address space.</exception>
 	public void SetUInt32(int address, uint value)
 	{
 		CheckValueObjectType();
+		CheckAddressRange(address, 2);
 		Set(CreateValueObject(address + 0, (ushort)(value >> 16)));
 		Set(CreateValueObject(address + 1, (ushort)(value & 0xffff)));
 	}
@@ -271,9 +277,11 @@ public class ModbusCollection : ICollection<IModbusObject>
 	/// </summary>
 	/// <param name="address">The address of the object to set.</param>
 	/// <param name="value">The new value.</param>
+	/// <exception cref="ArgumentOutOfRangeException">The objects do not fit into the address space.</exception>
 	public void SetUInt64(int address, ulong value)
 	{
 		CheckValueObjectType();
+		CheckAddressRange(address, 4);
 		Set(CreateValueObject(address + 0, (ushort)(value >> 48)));
 		Set(CreateValueObject(address + 1, unchecked((ushort)(value >> 32))));
 		Set(CreateValueObject(address + 2, unchecked((ushort)(value >> 16))));
@@ -311,9 +319,11 @@ public class ModbusCollection : ICollection<IModbusObject>
 	/// <param name="address">The address of the first object to set.</param>
 	/// <param name="value">The new string.</param>
 	/// <param name="encoding">The single-byte text encoding, defaults to 7-bit ASCII.</param>
+	/// <exception cref="ArgumentOutOfRangeException">The objects do not fit into the address space.</exception>
 	public void SetString8(int address, string value, Encoding? encoding = null)
 	{
 		CheckValueObjectType();
+		CheckAddressRange(address, (value.Length + 1) / 2);
 		encoding ??= Encoding.ASCII;
 		CheckSingleByteEncoding(encoding);
 		for (int addressOffset = 0; addressOffset < (value.Length + 1) / 2; addressOffset++)
@@ -331,9 +341,11 @@ public class ModbusCollection : ICollection<IModbusObject>
 	/// </summary>
 	/// <param name="address">The address of the first object to set.</param>
 	/// <param name="value">The new string.</param>
+	/// <exception cref="ArgumentOutOfRangeException">The objects do not fit into the address space.</exception>
 	public void SetString16(int address, string value)
 	{
 		CheckValueObjectType();
+		CheckAddressRange(address, value.Length);
 		for (int addressOffset = 0; addressOffset < value.Length; addressOffset++)
 		{
 			Set(CreateValueObject(address + addressOffset, value[addressOffset]));
@@ -373,6 +385,21 @@ public class ModbusCollection : ICollection<IModbusObject>
 	private void Set(IModbusObject obj)
 	{
 		objects[obj.Address] = obj;
+	}
+
+	/// <summary>
+	/// Checks that all objects to set fit into the address space, before any of them is changed.
+	/// </summary>
+	/// <param name="address">The address of the first object.</param>
+	/// <param name="count">The number of objects.</param>
+	/// <exception cref="ArgumentOutOfRangeException">The objects do not fit into the address
+	///   space.</exception>
+	private static void CheckAddressRange(int address, int count)
+	{
+		if (address < 0 || address > ushort.MaxValue - Math.Max(count - 1, 0))
+			throw new ArgumentOutOfRangeException(
+				nameof(address),
+				$"{count} objects starting at address {address} do not fit into the address space.");
 	}
 
 	private void CheckStateObjectType()

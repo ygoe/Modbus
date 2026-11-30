@@ -100,4 +100,23 @@ public class ModbusSerialConnectionShould
 	}
 
 	#endregion GetResponseBodyLength
+
+	#region ExtractResponseBody
+
+	/// <summary>
+	/// Checks that bytes received after the CRC are ignored and the response body is returned.
+	/// </summary>
+	[TestMethod]
+	public void IgnoreBytesAfterResponseFrame()
+	{
+		byte[] received = [1, 3, 2, 0x00, 0x01, 0x79, 0x84, 0x00];
+		int responseLength = ModbusSerialConnection.GetResponseBodyLength(received);
+
+		byte[] responseBody = ModbusSerialConnection.ExtractResponseBody(
+			received, responseLength, null).ToArray();
+
+		CollectionAssert.AreEqual(new byte[] { 1, 3, 2, 0x00, 0x01 }, responseBody);
+	}
+
+	#endregion ExtractResponseBody
 }

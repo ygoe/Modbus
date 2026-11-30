@@ -74,6 +74,47 @@ public class ModbusClientShouldFailTo
 			() => client.Read(ModbusObjectType.HoldingRegister, 1, new ModbusRange(0), TestContext.CancellationToken));
 	}
 
+	/// <summary>
+	/// Checks that a response without any of the requested objects is retried and then reported,
+	/// instead of requesting the same objects again forever.
+	/// </summary>
+	[TestMethod]
+	[DataRow(ModbusObjectType.HoldingRegister, new byte[] { 1, 3, 0 })]
+	[DataRow(ModbusObjectType.HoldingRegister, new byte[] { 1, 3, 1, 0xff })]
+	[DataRow(ModbusObjectType.Coil, new byte[] { 1, 1, 0 })]
+	public async Task ReadFromDeviceReturningNoObjects(ModbusObjectType objectType, byte[] response)
+	{
+		var connection = new FakeConnection(_ => response);
+		using var client = CreateClient(connection, retryCount: 1);
+
+		var ex = await Assert.ThrowsExactlyAsync<ModbusException>(
+			() => client.Read(objectType, 1, new ModbusRange(0, 1), TestContext.CancellationToken));
+
+		Assert.AreEqual(ModbusError.IncompleteResponse, ex.Code);
+		Assert.HasCount(2, connection.Requests);
+	}
+
+	/// <summary>
+	/// Checks that a request whose connection fails because the client is disposed is reported as
+	/// disposed and not retried.
+	/// </summary>
+	[TestMethod]
+	public async Task ReadWhenDisposedDuringRequest()
+	{
+		ModbusClient? client = null;
+		var connection = new FakeConnection(_ =>
+		{
+			client!.Dispose();
+			throw new IOException();
+		});
+		client = CreateClient(connection, retryCount: 3);
+
+		await Assert.ThrowsExactlyAsync<ObjectDisposedException>(
+			() => client.Read(ModbusObjectType.HoldingRegister, 1, new ModbusRange(0), TestContext.CancellationToken));
+
+		Assert.HasCount(1, connection.Requests);
+	}
+
 	#endregion Read
 
 	#region Write

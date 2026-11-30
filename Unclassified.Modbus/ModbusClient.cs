@@ -23,7 +23,12 @@ public class ModbusClient : IDisposable
 	private readonly ILogger? logger;
 	private readonly SemaphoreSlim connectionSemaphore = new(1, 1);
 	private readonly Timer connectionIdleTimer;
+	/// <summary>
+	/// Synchronises changing the <see cref="connectionIdleTimer"/> with disposing it.
+	/// </summary>
+	private readonly Lock timerLock = new();
 	private IModbusConnection? connection;
+	private volatile bool isDisposed;
 
 	private readonly Stopwatch loadStopwatch = Stopwatch.StartNew();
 	private long loadStartTimeUs;
@@ -634,6 +639,11 @@ public class ModbusClient : IDisposable
 		{
 			throw new ArgumentException($"Invalid Modbus object type {objectType}.");
 		}
+		// Read requests the remaining objects again, which only makes progress with at least one
+		if (objects.Count == 0)
+			throw new ModbusException(
+				ModbusError.IncompleteResponse,
+				"Response contains none of the requested objects.");
 		return objects;
 	}
 
@@ -1062,7 +1072,16 @@ public class ModbusClient : IDisposable
 				}
 				catch (Exception ex)
 				{
-					if (retryCount-- <= 0 || ex is OperationCanceledException)
+					if (isDisposed && ex is not ObjectDisposedException)
+						throw new ObjectDisposedException("The client was disposed during the request.", ex);
+					// The write mode fallback does not depend on RetryCount, so that it also works
+					// with retries turned off
+					if (ex is TimeoutException && SwitchWriteModeAfterTimeout(writeSingle))
+					{
+						// VIOLATION: Indicate retry with new request
+						return default!;
+					}
+					if (retryCount-- <= 0 || ex is OperationCanceledException || isDisposed)
 					{
 						if (ex is ModbusException modbusEx && IsOutOfSyncError(modbusEx.Code))
 						{
@@ -1078,22 +1097,6 @@ public class ModbusClient : IDisposable
 					}
 					if (ex is TimeoutException)
 					{
-						if (writeSingle == true && !AlwaysWriteSingle && !AlwaysWriteMultiple)
-						{
-							logger?.LogDebug(
-								"Server does not respond to writing single objects, switching to multiple write mode.");
-							AlwaysWriteMultiple = true;
-							// VIOLATION: Indicate retry with new request
-							return default!;
-						}
-						if (writeSingle == false && !AlwaysWriteSingle && !AlwaysWriteMultiple)
-						{
-							logger?.LogDebug(
-								"Server does not respond to writing multiple objects, switching to single write mode.");
-							AlwaysWriteSingle = true;
-							// VIOLATION: Indicate retry with new request
-							return default!;
-						}
 						logger?.LogWarning("Retrying after timeout");
 					}
 					else
@@ -1106,19 +1109,74 @@ public class ModbusClient : IDisposable
 		}
 		finally
 		{
-			if (IdleTimeout.TotalMilliseconds > 0)
-			{
-				connectionIdleTimer.Change(IdleTimeout, Timeout.InfiniteTimeSpan);
-			}
-			else if (connection != null)
-			{
-				// Close connection immediately
-				loadBusyTimeUs += connection.GetBusyTimeUs();
-				connection.Close();
-				connection = null;
-			}
+			CloseConnectionWhenIdle();
 			connectionSemaphore.Release();
 		}
+	}
+
+	/// <summary>
+	/// Starts the idle timer after a request, or closes the connection immediately if the
+	/// <see cref="IdleTimeout"/> is zero or the client is disposed.
+	/// </summary>
+	/// <remarks>
+	/// Must be called within the semaphore. The timer is changed under <see cref="timerLock"/>, so
+	/// that <see cref="Dispose"/> cannot dispose it in between.
+	/// </remarks>
+	private void CloseConnectionWhenIdle()
+	{
+		lock (timerLock)
+		{
+			if (!isDisposed && IdleTimeout == Timeout.InfiniteTimeSpan)
+				return;
+			if (!isDisposed && IdleTimeout > TimeSpan.Zero)
+			{
+				connectionIdleTimer.Change(IdleTimeout, Timeout.InfiniteTimeSpan);
+				return;
+			}
+		}
+		CloseConnection();
+	}
+
+	/// <summary>
+	/// Closes the connection and adds its busy time to the load statistics.
+	/// </summary>
+	/// <remarks>
+	/// Must be called within the semaphore.
+	/// </remarks>
+	private void CloseConnection()
+	{
+		if (connection == null)
+			return;
+		loadBusyTimeUs += connection.GetBusyTimeUs();
+		connection.Close();
+		connection = null;
+	}
+
+	/// <summary>
+	/// Switches to the other write mode after a write request timed out, unless the write mode was
+	/// already determined.
+	/// </summary>
+	/// <param name="writeSingle">true for a request that writes a single object, false for a
+	///   request that writes multiple objects, null for other requests.</param>
+	/// <returns>true if the write mode was switched and the request should be repeated in the new
+	///   mode; otherwise, false.</returns>
+	private bool SwitchWriteModeAfterTimeout(bool? writeSingle)
+	{
+		if (writeSingle == null || AlwaysWriteSingle || AlwaysWriteMultiple)
+			return false;
+		if (writeSingle == true)
+		{
+			logger?.LogDebug(
+				"Server does not respond to writing single objects, switching to multiple write mode.");
+			AlwaysWriteMultiple = true;
+		}
+		else
+		{
+			logger?.LogDebug(
+				"Server does not respond to writing multiple objects, switching to single write mode.");
+			AlwaysWriteSingle = true;
+		}
+		return true;
 	}
 
 	/// <summary>
@@ -1182,6 +1240,7 @@ public class ModbusClient : IDisposable
 	// must be called within semaphore
 	private async Task<IModbusConnection> GetConnection(CancellationToken cancellationToken = default)
 	{
+		ObjectDisposedException.ThrowIf(isDisposed, this);
 		if (connection?.IsOpen != true)
 		{
 			connection = await connectionFactory.GetConnection(logger, cancellationToken).NoSync();
@@ -1195,11 +1254,7 @@ public class ModbusClient : IDisposable
 		try
 		{
 			if (connection?.IsOpen == true)
-			{
-				loadBusyTimeUs += connection.GetBusyTimeUs();
-				connection.Close();
-				connection = null;
-			}
+				CloseConnection();
 		}
 		finally
 		{
@@ -1233,22 +1288,27 @@ public class ModbusClient : IDisposable
 	/// <summary>
 	/// Gets a value indicating whether this instance is disposed.
 	/// </summary>
-	public bool IsDisposed { get; private set; }
+	public bool IsDisposed => isDisposed;
 
 	/// <summary>
 	/// Disposes this <see cref="ModbusClient"/> instance and closes the connection.
 	/// </summary>
+	/// <remarks>
+	/// The semaphore is not disposed, because a running request or idle timer callback may still
+	/// use it. It holds no unmanaged resources as long as its wait handle is not used.
+	/// </remarks>
 	public void Dispose()
 	{
-		if (!IsDisposed)
+		lock (timerLock)
 		{
-			connectionSemaphore.Dispose();
-			connection?.Close();
-			connection = null;
+			if (isDisposed)
+				return;
+			isDisposed = true;
 			connectionIdleTimer.Dispose();
-			IsDisposed = true;
-			GC.SuppressFinalize(this);
 		}
+		connection?.Close();
+		connection = null;
+		GC.SuppressFinalize(this);
 	}
 
 	#endregion IDisposable implementation

@@ -191,6 +191,22 @@ public class ModbusClientShould
 	}
 
 	/// <summary>
+	/// Checks that the connection is kept open across requests with an infinite idle timeout.
+	/// </summary>
+	[TestMethod]
+	public async Task KeepConnectionOpenWithInfiniteIdleTimeout()
+	{
+		var connection = new FakeConnection(request => MakeRegisterReadResponse(request));
+		using var client = CreateClient(connection, idleTimeout: Timeout.InfiniteTimeSpan);
+
+		await client.Read(ModbusObjectType.HoldingRegister, 1, new ModbusRange(0), TestContext.CancellationToken);
+		await client.Read(ModbusObjectType.HoldingRegister, 1, new ModbusRange(0), TestContext.CancellationToken);
+
+		Assert.AreEqual(1, connection.OpenCount);
+		Assert.IsTrue(connection.IsOpen);
+	}
+
+	/// <summary>
 	/// Checks that the request events contain the request and response data.
 	/// </summary>
 	[TestMethod]
@@ -379,14 +395,16 @@ public class ModbusClientShould
 
 	/// <summary>
 	/// Checks that each register is written individually if a device does not respond to the
-	/// multiple write function.
+	/// multiple write function, also with retries turned off.
 	/// </summary>
 	[TestMethod]
-	public async Task WriteEachRegisterAfterMultipleWriteTimesOut()
+	[DataRow(0)]
+	[DataRow(1)]
+	public async Task WriteEachRegisterAfterMultipleWriteTimesOut(int retryCount)
 	{
 		var connection = new FakeConnection(request =>
 			request[1] == 16 ? throw new TimeoutException() : request);
-		using var client = CreateClient(connection, retryCount: 1);
+		using var client = CreateClient(connection, retryCount: retryCount);
 		var objects = new ModbusCollection(ModbusObjectType.HoldingRegister);
 		objects.SetUInt16(0x10, 0x1111);
 		objects.SetUInt16(0x11, 0x2222);
@@ -396,6 +414,28 @@ public class ModbusClientShould
 		byte[] functionCodes = [.. connection.Requests.Select(r => r[1])];
 		CollectionAssert.AreEqual(new byte[] { 16, 6, 6 }, functionCodes);
 		Assert.IsTrue(client.AlwaysWriteSingle);
+	}
+
+	/// <summary>
+	/// Checks that the multiple write function is used if a device does not respond to the single
+	/// write function, also with retries turned off.
+	/// </summary>
+	[TestMethod]
+	[DataRow(0)]
+	[DataRow(1)]
+	public async Task SwitchToMultipleWriteAfterSingleWriteTimesOut(int retryCount)
+	{
+		var connection = new FakeConnection(request =>
+			request[1] == 6 ? throw new TimeoutException() : request[..6]);
+		using var client = CreateClient(connection, retryCount: retryCount);
+		var objects = new ModbusCollection(ModbusObjectType.HoldingRegister);
+		objects.SetUInt16(0x10, 0xbeef);
+
+		await client.Write(1, objects, TestContext.CancellationToken);
+
+		byte[] functionCodes = [.. connection.Requests.Select(r => r[1])];
+		CollectionAssert.AreEqual(new byte[] { 6, 16 }, functionCodes);
+		Assert.IsTrue(client.AlwaysWriteMultiple);
 	}
 
 	/// <summary>
@@ -781,6 +821,32 @@ public class ModbusClientShould
 	}
 
 	#endregion Response checks
+
+	#region Dispose
+
+	/// <summary>
+	/// Checks that a response received while the client is disposed is returned, and that the
+	/// connection is closed.
+	/// </summary>
+	[TestMethod]
+	public async Task ReturnResponseReceivedWhileDisposed()
+	{
+		ModbusClient? client = null;
+		var connection = new FakeConnection(request =>
+		{
+			client!.Dispose();
+			return MakeRegisterReadResponse(request);
+		});
+		client = CreateClient(connection);
+
+		var objects = await client.Read(
+			ModbusObjectType.HoldingRegister, 1, new ModbusRange(5), TestContext.CancellationToken);
+
+		Assert.AreEqual(5, objects.GetUInt16(5));
+		Assert.IsFalse(connection.IsOpen);
+	}
+
+	#endregion Dispose
 
 	#region Helper methods
 

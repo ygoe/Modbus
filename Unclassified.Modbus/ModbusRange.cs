@@ -145,60 +145,162 @@ public readonly struct ModbusRange
 	#region Range combining
 
 	/// <summary>
-	/// Combines multiple ranges into a minimum set of ranges by merging adjacent ranges and filling
-	/// smaller gaps.
+	/// Combines multiple ranges into a minimum number of ranges by merging overlapping and adjacent
+	/// ranges, splitting them at the maximum length and filling smaller gaps.
 	/// </summary>
 	/// <param name="ranges">The requested ranges.</param>
-	/// <param name="maxLength">The maximum length of a single range.</param>
+	/// <param name="maxLength">The maximum length of a single range, or 0 for no limit.</param>
 	/// <param name="allowedWaste">The maximum allowed objects to add to merge ranges.</param>
-	/// <returns>A set of ranges to request from the server.</returns>
+	/// <returns>A set of ranges to request from the server, sorted by address and without
+	///   overlaps.</returns>
+	/// <remarks>
+	/// Every resulting range starts and ends at a requested address. A gap is only filled where
+	/// that saves a range, so that no objects are requested in vain.
+	/// </remarks>
 	public static IList<ModbusRange> Combine(IEnumerable<ModbusRange> ranges, int maxLength, int allowedWaste)
 	{
 		if (maxLength <= 0)
 			maxLength = 0x10000;   // Whole address space
 
-		var orderedRanges = ranges.OrderBy(r => r.StartAddress).ThenByDescending(r => r.EndAddress).ToList();
-		for (int i = 0; i < orderedRanges.Count; i++)
+		var combiner = new RangeCombiner(MergeOverlappingRanges(ranges), maxLength, allowedWaste);
+		return combiner.Combine();
+	}
+
+	/// <summary>
+	/// Merges overlapping and adjacent ranges.
+	/// </summary>
+	/// <param name="ranges">The ranges to merge.</param>
+	/// <returns>The merged ranges, sorted by address, with a gap between each two of them.</returns>
+	private static List<ModbusRange> MergeOverlappingRanges(IEnumerable<ModbusRange> ranges)
+	{
+		var mergedRanges = new List<ModbusRange>();
+		foreach (var range in ranges.OrderBy(r => r.StartAddress))
 		{
-			for (int j = i + 1; j < orderedRanges.Count; j++)
+			if (mergedRanges.Count > 0 && range.StartAddress <= mergedRanges[^1].EndAddress + 1)
 			{
-				bool overlapOrAdjacent = orderedRanges[j].StartAddress <= orderedRanges[i].EndAddress + 1;
-
-				int lastSplitAddress = orderedRanges[i].StartAddress;
-				while (lastSplitAddress + maxLength <= orderedRanges[i].EndAddress)
-				{
-					lastSplitAddress += maxLength;
-				}
-				bool nearEnough = orderedRanges[j].EndAddress - lastSplitAddress + 1 <= maxLength &&
-					orderedRanges[j].StartAddress <= orderedRanges[i].EndAddress + 1 + allowedWaste;
-
-				if (overlapOrAdjacent || nearEnough)
-				{
-					// Following range overlaps or directly follows current range,
-					// or follows within allowed gap and combined range (after expected splitting)
-					// does not exceed max length:
-					// extend current and remove next range
-					ushort endAddress = Math.Max(
-						orderedRanges[i].EndAddress,
-						orderedRanges[j].EndAddress);
-					orderedRanges[i] = new(orderedRanges[i].StartAddress, endAddress);
-					orderedRanges.RemoveAt(j);
-					j--;
-				}
+				if (range.EndAddress > mergedRanges[^1].EndAddress)
+					mergedRanges[^1] = new(mergedRanges[^1].StartAddress, range.EndAddress);
 			}
-
-			while (orderedRanges[i].Length > maxLength)
+			else
 			{
-				// Current range is longer than allowed:
-				// split and continue with next chunk
-				var range = orderedRanges[i];
-				orderedRanges[i] = new(range.StartAddress, (ushort)(range.StartAddress + maxLength - 1));
-				orderedRanges.Insert(i + 1, new((ushort)(range.StartAddress + maxLength), range.EndAddress));
-				i++;
+				mergedRanges.Add(range);
 			}
 		}
-		return orderedRanges;
+		return mergedRanges;
 	}
+
+	/// <summary>
+	/// Plans the requests that cover a set of merged ranges.
+	/// </summary>
+	/// <remarks>
+	/// <para>
+	/// Each request starts at the first address that is not covered yet and extends as far as the
+	/// maximum length allows, across gaps within the allowed waste. Extending as far as possible
+	/// gives the minimum number of requests, but it may fill gaps that save no request. So a gap is
+	/// only filled if stopping before it would need more requests in total.
+	/// </para>
+	/// <para>
+	/// The number of requests from each start address is cached, as the decision for each gap
+	/// looks at the requests after it.
+	/// </para>
+	/// </remarks>
+	/// <param name="segments">The merged ranges, sorted by address, with a gap between each two of
+	///   them.</param>
+	/// <param name="maxLength">The maximum length of a single range.</param>
+	/// <param name="allowedWaste">The maximum allowed objects to add to merge ranges.</param>
+	private sealed class RangeCombiner(List<ModbusRange> segments, int maxLength, int allowedWaste)
+	{
+		/// <summary>
+		/// The number of requests from a start address to the end, by start address.
+		/// </summary>
+		private readonly Dictionary<int, int> requestCounts = [];
+
+		/// <summary>
+		/// Returns the ranges to request.
+		/// </summary>
+		public List<ModbusRange> Combine()
+		{
+			var result = new List<ModbusRange>();
+			Position? current = segments.Count > 0 ? new(0, segments[0].StartAddress) : null;
+			while (current is Position start)
+			{
+				(int endAddress, current) = PlanRequest(start, isSavingRequired: true);
+				result.Add(new((ushort)start.Address, (ushort)endAddress));
+			}
+			return result;
+		}
+
+		/// <summary>
+		/// Plans a request from the <paramref name="start"/> position.
+		/// </summary>
+		/// <param name="start">The first address of the request.</param>
+		/// <param name="isSavingRequired">true to fill a gap only if that saves a request, false to
+		///   extend the request as far as possible.</param>
+		/// <returns>The last address of the request, and the start of the next request or null if
+		///   all addresses are covered.</returns>
+		private (int EndAddress, Position? Next) PlanRequest(Position start, bool isSavingRequired)
+		{
+			int maxEndAddress = start.Address + maxLength - 1;
+			int requestCount = isSavingRequired ? CountRequests(start) : 0;
+			int index = start.Index;
+			while (CanFillGapAfter(index, maxEndAddress) &&
+				(!isSavingRequired ||
+				CountRequests(new(index + 1, segments[index + 1].StartAddress)) >= requestCount))
+			{
+				index++;
+			}
+
+			int endAddress = Math.Min(segments[index].EndAddress, maxEndAddress);
+			Position? next =
+				endAddress < segments[index].EndAddress ? new(index, endAddress + 1) :
+				index + 1 < segments.Count ? new(index + 1, segments[index + 1].StartAddress) :
+				null;
+			return (endAddress, next);
+		}
+
+		/// <summary>
+		/// Returns a value indicating whether a request that reaches the end of a segment can extend
+		/// across the gap into the next segment.
+		/// </summary>
+		/// <param name="index">The index of the segment.</param>
+		/// <param name="maxEndAddress">The last address the request may cover.</param>
+		private bool CanFillGapAfter(int index, int maxEndAddress) =>
+			segments[index].EndAddress <= maxEndAddress &&
+			index + 1 < segments.Count &&
+			segments[index + 1].StartAddress - segments[index].EndAddress - 1 <= allowedWaste &&
+			segments[index + 1].StartAddress <= maxEndAddress;
+
+		/// <summary>
+		/// Returns the minimum number of requests from the <paramref name="start"/> position to the
+		/// end.
+		/// </summary>
+		private int CountRequests(Position start)
+		{
+			var uncountedStarts = new List<int>();
+			int count = 0;
+			Position? current = start;
+			while (current is Position position)
+			{
+				if (requestCounts.TryGetValue(position.Address, out count))
+					break;
+				uncountedStarts.Add(position.Address);
+				current = PlanRequest(position, isSavingRequired: false).Next;
+			}
+			for (int i = uncountedStarts.Count - 1; i >= 0; i--)
+			{
+				count++;
+				requestCounts[uncountedStarts[i]] = count;
+			}
+			return count;
+		}
+	}
+
+	/// <summary>
+	/// An address in a segment of <see cref="RangeCombiner"/>.
+	/// </summary>
+	/// <param name="Index">The index of the segment that contains the address.</param>
+	/// <param name="Address">The address.</param>
+	private readonly record struct Position(int Index, int Address);
 
 	#endregion Range combining
 
