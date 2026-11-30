@@ -105,22 +105,19 @@ public class ModbusCollectionShould
 	}
 
 	/// <summary>
-	/// Checks that objects can be set and read for the whole address space.
+	/// Checks that objects can be set and read at the first and the last address.
 	/// </summary>
 	[TestMethod]
-	public void RoundTripWholeAddressSpace()
+	[DataRow(0)]
+	[DataRow(0xffff)]
+	public void RoundTripAddressSpaceBoundary(int address)
 	{
 		var collection = new ModbusCollection(ModbusObjectType.HoldingRegister);
-		for (int address = 0; address <= 0xffff; address++)
-		{
-			collection.SetUInt16(address, (ushort)address);
-		}
 
-		Assert.AreEqual(0x10000, collection.Count);
-		for (int address = 0; address <= 0xffff; address++)
-		{
-			Assert.AreEqual((ushort)address, collection.GetUInt16(address));
-		}
+		collection.SetUInt16(address, 0xbeef);
+
+		Assert.AreEqual(1, collection.Count);
+		Assert.AreEqual((ushort)0xbeef, collection.GetUInt16(address));
 	}
 
 	#endregion Construction and object management

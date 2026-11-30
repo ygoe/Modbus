@@ -75,6 +75,7 @@ public class ModbusRequestHandlerShould
 
 		Assert.HasCount(3 + 250, response);
 		Assert.AreEqual((byte)250, response[2]);
+		Assert.IsTrue(response[3..].All(b => b == 0xff));
 	}
 
 	/// <summary>

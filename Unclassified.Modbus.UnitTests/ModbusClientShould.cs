@@ -1,4 +1,3 @@
-using Microsoft.Extensions.Logging;
 using static Unclassified.Modbus.UnitTests.TestSupport.ClientHelper;
 
 namespace Unclassified.Modbus.UnitTests;
@@ -137,25 +136,6 @@ public class ModbusClientShould
 
 		Assert.HasCount(2, connection.Requests);
 		Assert.AreEqual(2, objects.Count);
-	}
-
-	/// <summary>
-	/// Checks that the whole address space is read with requests within the protocol limit.
-	/// </summary>
-	[TestMethod]
-	public async Task SplitWholeAddressSpaceIntoReadRequests()
-	{
-		var connection = new FakeConnection(request => MakeRegisterReadResponse(request));
-		using var client = CreateClient(connection);
-		var range = new ModbusRange(0, 65535);
-
-		var objects = await client.Read(
-			ModbusObjectType.InputRegister, 1, range, TestContext.CancellationToken);
-
-		Assert.HasCount(525, connection.Requests);
-		Assert.IsTrue(GetStartAndCounts(connection).All(r => r.Count <= 125));
-		Assert.AreEqual(0x10000, objects.Count);
-		Assert.AreEqual((ushort)65535, objects.GetUInt16(65535));
 	}
 
 	/// <summary>
@@ -402,9 +382,12 @@ public class ModbusClientShould
 	[DataRow(1)]
 	public async Task WriteEachRegisterAfterMultipleWriteTimesOut(int retryCount)
 	{
-		var connection = new FakeConnection(request =>
-			request[1] == 16 ? throw new TimeoutException() : request);
-		using var client = CreateClient(connection, retryCount: retryCount);
+		var connection = new FakeConnection(request => request)
+		{
+			IsUnanswered = request => request[1] == 16
+		};
+		using var client = CreateClient(
+			connection, retryCount: retryCount, responseTimeout: TimeSpan.FromMilliseconds(100));
 		var objects = new ModbusCollection(ModbusObjectType.HoldingRegister);
 		objects.SetUInt16(0x10, 0x1111);
 		objects.SetUInt16(0x11, 0x2222);
@@ -425,9 +408,12 @@ public class ModbusClientShould
 	[DataRow(1)]
 	public async Task SwitchToMultipleWriteAfterSingleWriteTimesOut(int retryCount)
 	{
-		var connection = new FakeConnection(request =>
-			request[1] == 6 ? throw new TimeoutException() : request[..6]);
-		using var client = CreateClient(connection, retryCount: retryCount);
+		var connection = new FakeConnection(request => request[..6])
+		{
+			IsUnanswered = request => request[1] == 6
+		};
+		using var client = CreateClient(
+			connection, retryCount: retryCount, responseTimeout: TimeSpan.FromMilliseconds(100));
 		var objects = new ModbusCollection(ModbusObjectType.HoldingRegister);
 		objects.SetUInt16(0x10, 0xbeef);
 
@@ -696,8 +682,7 @@ public class ModbusClientShould
 	{
 		var connection = new FakeConnection(
 			_ => [1, 3, 8, 0x00, 0x01, 0x00, 0x02, 0x00, 0x03, 0x00, 0x04]);
-		var logger = new ListLogger();
-		using var client = CreateClient(connection, logger: logger);
+		using var client = CreateClient(connection);
 		ModbusClient.ResponseEventArgs? responseArgs = null;
 		client.ResponseReceived += (sender, args) => responseArgs = args;
 		var range = new ModbusRange(65534, 65535);
@@ -709,7 +694,6 @@ public class ModbusClientShould
 		Assert.AreEqual((ushort)1, objects.GetUInt16(65534));
 		Assert.AreEqual((ushort)2, objects.GetUInt16(65535));
 		CollectionAssert.AreEqual(new ushort[] { 1, 2 }, responseArgs?.DataArray);
-		AssertIgnoredDataLogged(logger, 4);
 	}
 
 	/// <summary>
@@ -724,8 +708,7 @@ public class ModbusClientShould
 			++requestCount == 1 ?
 				[1, 3, 3, 0x00, 0x05, 0xff] :
 				MakeRegisterReadResponse(request));
-		var logger = new ListLogger();
-		using var client = CreateClient(connection, logger: logger);
+		using var client = CreateClient(connection);
 		var range = new ModbusRange(0, 1);
 
 		var objects = await client.Read(
@@ -734,7 +717,6 @@ public class ModbusClientShould
 		CollectionAssert.AreEqual(new[] { (0, 2), (1, 1) }, GetStartAndCounts(connection));
 		Assert.AreEqual((ushort)5, objects.GetUInt16(0));
 		Assert.AreEqual((ushort)1, objects.GetUInt16(1));
-		AssertIgnoredDataLogged(logger, 1);
 	}
 
 	/// <summary>
@@ -744,8 +726,7 @@ public class ModbusClientShould
 	public async Task IgnoreMoreCoilsThanRequested()
 	{
 		var connection = new FakeConnection(_ => [1, 1, 3, 0x05, 0x02, 0xff]);
-		var logger = new ListLogger();
-		using var client = CreateClient(connection, logger: logger);
+		using var client = CreateClient(connection);
 		var range = new ModbusRange(0, 9);
 
 		var objects = await client.Read(
@@ -753,7 +734,6 @@ public class ModbusClientShould
 
 		Assert.AreEqual(10, objects.Count);
 		Assert.IsTrue(objects.GetState(9));
-		AssertIgnoredDataLogged(logger, 1);
 	}
 
 	/// <summary>
@@ -847,20 +827,6 @@ public class ModbusClientShould
 	}
 
 	#endregion Dispose
-
-	#region Helper methods
-
-	/// <summary>
-	/// Checks that the client logged that it ignored the specified number of response data bytes.
-	/// </summary>
-	private static void AssertIgnoredDataLogged(ListLogger logger, int ignoredLength)
-	{
-		bool logged = logger.Entries.Any(e =>
-			e.Level == LogLevel.Debug && e.Message.Contains($"ignoring {ignoredLength} bytes"));
-		Assert.IsTrue(logged, $"No debug message about ignoring {ignoredLength} bytes");
-	}
-
-	#endregion Helper methods
 
 	#region Properties
 

@@ -95,7 +95,7 @@ public class ModbusTcpListenerConnectionShould
 		await stream.WriteAsync(MakeFrame(0x0002, [1, 4, 0x00, 0x05, 0x00, 0x01]), TestContext.CancellationToken);
 		byte[] response = await ReadExactly(stream, 11);
 
-		Assert.AreEqual((byte)0x02, response[1]);
+		CollectionAssert.AreEqual(MakeFrame(0x0002, [1, 4, 2, 0x05, 0x05]), response);
 	}
 
 	/// <summary>

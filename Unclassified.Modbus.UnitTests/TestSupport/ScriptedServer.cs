@@ -72,6 +72,17 @@ internal sealed class ScriptedServer : IDisposable
 	}
 
 	/// <summary>
+	/// Opens a connection to the listener without a client, so that a test can observe its
+	/// socket.
+	/// </summary>
+	public async Task<ModbusTcpConnection> Connect(bool ignoreTransactionIdMismatch = false)
+	{
+		int port = ((IPEndPoint)listener.LocalEndpoint).Port;
+		var connectionFactory = new ModbusTcpConnectionFactory("::1", port, ignoreTransactionIdMismatch);
+		return (ModbusTcpConnection)await connectionFactory.GetConnection(null, cancellationToken);
+	}
+
+	/// <summary>
 	/// Stops the listener.
 	/// </summary>
 	public void Dispose()

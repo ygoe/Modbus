@@ -19,11 +19,13 @@ internal static class ClientHelper
 		int maxRequestLength = 0,
 		int allowedRequestWaste = 0,
 		TimeSpan? idleTimeout = null,
+		TimeSpan? responseTimeout = null,
 		bool ignoreDeviceIdMismatch = false,
 		ILogger? logger = null)
 	{
 		return new ModbusClient(connection, logger)
 		{
+			ResponseTimeout = responseTimeout ?? TimeSpan.FromSeconds(2),
 			RetryCount = retryCount,
 			MaxRequestLength = maxRequestLength,
 			AllowedRequestWaste = allowedRequestWaste,

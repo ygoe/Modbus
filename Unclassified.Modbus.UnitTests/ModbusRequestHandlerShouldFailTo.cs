@@ -97,6 +97,7 @@ public class ModbusRequestHandlerShouldFailTo
 		byte[] response = await Handle(handler, MakeWriteCoilsRequest(1969));
 
 		AssertException(response, 15, ModbusError.IllegalDataValue);
+		Assert.IsEmpty(handler.WrittenRanges);
 	}
 
 	/// <summary>
@@ -119,11 +120,12 @@ public class ModbusRequestHandlerShouldFailTo
 	[TestMethod]
 	public async Task WriteMultipleRegistersWithMissingData()
 	{
-		byte[] response = await Handle(
-			new MemoryRequestHandler(),
-			[1, 16, 0x00, 0x00, 0x00, 0x02, 4, 1, 2]);
+		var handler = new MemoryRequestHandler();
+
+		byte[] response = await Handle(handler, [1, 16, 0x00, 0x00, 0x00, 0x02, 4, 1, 2]);
 
 		AssertException(response, 16, ModbusError.IllegalDataValue);
+		Assert.IsEmpty(handler.WrittenRanges);
 	}
 
 	/// <summary>
@@ -132,11 +134,12 @@ public class ModbusRequestHandlerShouldFailTo
 	[TestMethod]
 	public async Task WriteMultipleRegistersBeyondAddressSpace()
 	{
-		byte[] response = await Handle(
-			new MemoryRequestHandler(),
-			[1, 16, 0xff, 0xff, 0x00, 0x02, 4, 0, 0, 0, 0]);
+		var handler = new MemoryRequestHandler();
+
+		byte[] response = await Handle(handler, [1, 16, 0xff, 0xff, 0x00, 0x02, 4, 0, 0, 0, 0]);
 
 		AssertException(response, 16, ModbusError.IllegalDataAddress);
+		Assert.IsEmpty(handler.WrittenRanges);
 	}
 
 	#endregion Write requests

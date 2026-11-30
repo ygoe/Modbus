@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Microsoft.Extensions.Logging;
 
 namespace Unclassified.Modbus.UnitTests.TestSupport;
@@ -39,6 +40,16 @@ internal class FakeConnection : IModbusConnection, IModbusConnectionFactory
 	public Exception? ConnectException { get; set; }
 
 	/// <summary>
+	/// Gets or sets a function that selects the requests that get no response.
+	/// </summary>
+	/// <remarks>
+	/// Such a request waits until its cancellation token is cancelled, like a real connection, so
+	/// that the client converts the cancellation by its response timeout into a
+	/// <see cref="TimeoutException"/>.
+	/// </remarks>
+	public Func<byte[], bool>? IsUnanswered { get; set; }
+
+	/// <summary>
 	/// Gets a value indicating whether the connection is currently open.
 	/// </summary>
 	public bool IsOpen { get; private set; }
@@ -76,7 +87,8 @@ internal class FakeConnection : IModbusConnection, IModbusConnectionFactory
 	#region IModbusConnection implementation
 
 	/// <summary>
-	/// Records the request body and returns the generated response body.
+	/// Records the request body and returns the generated response body, or waits for the
+	/// cancellation of an unanswered request.
 	/// </summary>
 	public Task<ReadOnlyMemory<byte>> SendRequest(
 		ReadOnlyMemory<byte> requestBody,
@@ -84,6 +96,8 @@ internal class FakeConnection : IModbusConnection, IModbusConnectionFactory
 	{
 		byte[] request = requestBody.ToArray();
 		Requests.Add(request);
+		if (IsUnanswered?.Invoke(request) == true)
+			return WaitForCancellation(cancellationToken);
 		try
 		{
 			return Task.FromResult<ReadOnlyMemory<byte>>(respond(request));
@@ -100,6 +114,17 @@ internal class FakeConnection : IModbusConnection, IModbusConnectionFactory
 	public void Close()
 	{
 		IsOpen = false;
+	}
+
+	/// <summary>
+	/// Waits until the <paramref name="cancellationToken"/> is cancelled and throws the
+	/// <see cref="OperationCanceledException"/>.
+	/// </summary>
+	private static async Task<ReadOnlyMemory<byte>> WaitForCancellation(
+		CancellationToken cancellationToken)
+	{
+		await Task.Delay(Timeout.Infinite, cancellationToken);
+		throw new UnreachableException();
 	}
 
 	#endregion IModbusConnection implementation

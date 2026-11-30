@@ -94,25 +94,38 @@ public class ModbusTcpClientServerShould
 	}
 
 	/// <summary>
-	/// Checks that ranges beyond the protocol limits are split into requests the server accepts.
+	/// Checks that a read range beyond the protocol limit is split into requests the server
+	/// accepts.
 	/// </summary>
 	[TestMethod]
-	public async Task SplitLargeRanges()
+	public async Task SplitLargeReadRange()
 	{
 		using var client = CreateClient();
 		MemoryRequestHandler.FillWithAddresses(handler.InputRegisters, new(0, 299));
+		var range = new ModbusRange(0, 299);
+
+		var registers = await client.Read(ModbusObjectType.InputRegister, 1, range, TestContext.CancellationToken);
+
+		Assert.AreEqual(300, registers.Count);
+		Assert.AreEqual((ushort)299, registers.GetUInt16(299));
+	}
+
+	/// <summary>
+	/// Checks that a write range beyond the protocol limit is split into requests the server
+	/// accepts.
+	/// </summary>
+	[TestMethod]
+	public async Task SplitLargeWriteRange()
+	{
+		using var client = CreateClient();
 		var coils = new ModbusCollection(ModbusObjectType.Coil);
 		for (int address = 0; address < 2100; address++)
 		{
 			coils.SetState(address, address % 5 == 0);
 		}
 
-		var range = new ModbusRange(0, 299);
-		var registers = await client.Read(ModbusObjectType.InputRegister, 1, range, TestContext.CancellationToken);
 		await client.Write(1, coils, TestContext.CancellationToken);
 
-		Assert.AreEqual(300, registers.Count);
-		Assert.AreEqual((ushort)299, registers.GetUInt16(299));
 		CollectionAssert.AreEqual(
 			new[] { new ModbusRange(0, 1967), new ModbusRange(1968, 2099) },
 			handler.WrittenRanges);

@@ -6,6 +6,10 @@ namespace Unclassified.Modbus.UnitTests;
 /// Shows how <see cref="ModbusTcpConnection"/> matches responses to requests, tested through a
 /// <see cref="ModbusClient"/> with a scripted server over the loopback interface.
 /// </summary>
+/// <remarks>
+/// The tests of late responses that arrive before the next request use the connection directly,
+/// so that they can wait until the late bytes have arrived at its socket.
+/// </remarks>
 [TestClass]
 public class ModbusTcpConnectionShould
 {
@@ -15,6 +19,11 @@ public class ModbusTcpConnectionShould
 	/// The response timeout of the client for tests that let a request time out.
 	/// </summary>
 	private static readonly TimeSpan shortResponseTimeout = TimeSpan.FromMilliseconds(500);
+
+	/// <summary>
+	/// The request body to read input register 5.
+	/// </summary>
+	private static readonly byte[] requestBody = [1, 4, 0x00, 0x05, 0x00, 0x01];
 
 	/// <summary>
 	/// The response body to reading input register 5 that the tests expect.
@@ -127,25 +136,30 @@ public class ModbusTcpConnectionShould
 	[TestMethod]
 	public async Task DiscardLateResponseReceivedBeforeRequest()
 	{
-		using var client = server.CreateClient(
-			ignoreTransactionIdMismatch: true, responseTimeout: shortResponseTimeout);
-		var readTask = server.ReadRegister(client);
-		using var serverClient = await server.Accept();
-		var stream = serverClient.GetStream();
-		ushort lateTransactionId = await ScriptedServer.ReadRequest(stream);
-		await Assert.ThrowsExactlyAsync<TimeoutException>(() => readTask);
-		await stream.WriteAsync(
-			MakeFrame(lateTransactionId, lateResponseBody),
-			TestContext.CancellationToken);
-		await Task.Delay(100, TestContext.CancellationToken);   // Arrive before the next request
+		var connection = await server.Connect(ignoreTransactionIdMismatch: true);
+		try
+		{
+			using var serverClient = await server.Accept();
+			var stream = serverClient.GetStream();
+			var timedOutTask = SendRequest(connection, shortResponseTimeout);
+			ushort lateTransactionId = await ScriptedServer.ReadRequest(stream);
+			await Assert.ThrowsAsync<OperationCanceledException>(() => timedOutTask);
+			byte[] lateFrame = MakeFrame(lateTransactionId, lateResponseBody);
+			await stream.WriteAsync(lateFrame, TestContext.CancellationToken);
+			await WaitForArrival(connection, lateFrame.Length);
 
-		readTask = server.ReadRegister(client);
-		ushort transactionId = await ScriptedServer.ReadRequest(stream);
-		await stream.WriteAsync(
-			MakeFrame(transactionId, responseBody),
-			TestContext.CancellationToken);
+			var responseTask = SendRequest(connection, NetworkTimeout);
+			ushort transactionId = await ScriptedServer.ReadRequest(stream);
+			await stream.WriteAsync(
+				MakeFrame(transactionId, responseBody),
+				TestContext.CancellationToken);
 
-		Assert.AreEqual((ushort)0x0505, await readTask);
+			CollectionAssert.AreEqual(responseBody, await responseTask);
+		}
+		finally
+		{
+			connection.Close();
+		}
 	}
 
 	/// <summary>
@@ -155,24 +169,30 @@ public class ModbusTcpConnectionShould
 	[TestMethod]
 	public async Task DiscardLateResponsePartiallyReceivedBeforeRequest()
 	{
-		using var client = server.CreateClient(
-			ignoreTransactionIdMismatch: true, responseTimeout: shortResponseTimeout);
-		var readTask = server.ReadRegister(client);
-		using var serverClient = await server.Accept();
-		var stream = serverClient.GetStream();
-		ushort lateTransactionId = await ScriptedServer.ReadRequest(stream);
-		await Assert.ThrowsExactlyAsync<TimeoutException>(() => readTask);
-		byte[] lateFrame = MakeFrame(lateTransactionId, lateResponseBody);
-		await stream.WriteAsync(lateFrame.AsMemory(0, 4), TestContext.CancellationToken);
-		await Task.Delay(100, TestContext.CancellationToken);   // Arrive before the next request
+		var connection = await server.Connect(ignoreTransactionIdMismatch: true);
+		try
+		{
+			using var serverClient = await server.Accept();
+			var stream = serverClient.GetStream();
+			var timedOutTask = SendRequest(connection, shortResponseTimeout);
+			ushort lateTransactionId = await ScriptedServer.ReadRequest(stream);
+			await Assert.ThrowsAsync<OperationCanceledException>(() => timedOutTask);
+			byte[] lateFrame = MakeFrame(lateTransactionId, lateResponseBody);
+			await stream.WriteAsync(lateFrame.AsMemory(0, 4), TestContext.CancellationToken);
+			await WaitForArrival(connection, 4);
 
-		readTask = server.ReadRegister(client);
-		ushort transactionId = await ScriptedServer.ReadRequest(stream);
-		await stream.WriteAsync(
-			(byte[])[.. lateFrame[4..], .. MakeFrame(transactionId, responseBody)],
-			TestContext.CancellationToken);
+			var responseTask = SendRequest(connection, NetworkTimeout);
+			ushort transactionId = await ScriptedServer.ReadRequest(stream);
+			await stream.WriteAsync(
+				(byte[])[.. lateFrame[4..], .. MakeFrame(transactionId, responseBody)],
+				TestContext.CancellationToken);
 
-		Assert.AreEqual((ushort)0x0505, await readTask);
+			CollectionAssert.AreEqual(responseBody, await responseTask);
+		}
+		finally
+		{
+			connection.Close();
+		}
 	}
 
 	/// <summary>
@@ -228,6 +248,18 @@ public class ModbusTcpConnectionShould
 	#endregion Frame header
 
 	#region Helper methods
+
+	/// <summary>
+	/// Sends the request to read input register 5 over the connection and returns the response
+	/// body.
+	/// </summary>
+	private async Task<byte[]> SendRequest(ModbusTcpConnection connection, TimeSpan timeout)
+	{
+		using var cts = CancellationTokenSource.CreateLinkedTokenSource(TestContext.CancellationToken);
+		cts.CancelAfter(timeout);
+		var response = await connection.SendRequest(requestBody, cts.Token);
+		return response.ToArray();
+	}
 
 	/// <summary>
 	/// Reads input register 5 with a new client and returns the transaction ID of the request.

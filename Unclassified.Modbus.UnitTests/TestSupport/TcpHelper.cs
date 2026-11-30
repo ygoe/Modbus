@@ -71,6 +71,18 @@ internal static class TcpHelper
 	}
 
 	/// <summary>
+	/// Waits until the specified number of bytes has arrived at the socket of the connection.
+	/// </summary>
+	public static async Task WaitForArrival(ModbusTcpConnection connection, int count)
+	{
+		using var cts = new CancellationTokenSource(NetworkTimeout);
+		while (connection.AvailableByteCount < count)
+		{
+			await Task.Delay(10, cts.Token);
+		}
+	}
+
+	/// <summary>
 	/// Starts a listener on an available port.
 	/// </summary>
 	/// <param name="requestHandler">The request handler of the listener.</param>

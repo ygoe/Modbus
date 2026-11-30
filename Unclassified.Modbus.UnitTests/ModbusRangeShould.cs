@@ -9,22 +9,18 @@ public class ModbusRangeShould
 	#region Construction and properties
 
 	/// <summary>
-	/// Checks that the length includes both the start and the end address.
+	/// Checks that the length includes both the start and the end address, also for the whole
+	/// address space.
 	/// </summary>
 	[TestMethod]
-	public void IncludeStartAndEndInLength()
+	[DataRow(7, 7, 1)]
+	[DataRow(10, 12, 3)]
+	[DataRow(0, 65535, 0x10000)]
+	public void IncludeStartAndEndInLength(int startAddress, int endAddress, int expectedLength)
 	{
-		Assert.AreEqual(1, new ModbusRange(7).Length);
-		Assert.AreEqual(3, new ModbusRange(10, 12).Length);
-	}
+		var range = new ModbusRange((ushort)startAddress, (ushort)endAddress);
 
-	/// <summary>
-	/// Checks the length of a range that covers the whole address space.
-	/// </summary>
-	[TestMethod]
-	public void CoverWholeAddressSpaceInLength()
-	{
-		Assert.AreEqual(0x10000, new ModbusRange(0, 65535).Length);
+		Assert.AreEqual(expectedLength, range.Length);
 	}
 
 	/// <summary>

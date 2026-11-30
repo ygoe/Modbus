@@ -60,6 +60,14 @@ internal class ModbusTcpConnection : IModbusConnection
 
 	public bool IsOpen => tcpClient?.Client.Connected == true;
 
+	/// <summary>
+	/// Gets the number of bytes that have arrived at the socket and are not received yet.
+	/// </summary>
+	/// <remarks>
+	/// Tests use it to wait until a late response has arrived before the next request is sent.
+	/// </remarks>
+	internal int AvailableByteCount => tcpClient?.Available ?? 0;
+
 	internal async Task Connect(
 		string hostName,
 		int port,

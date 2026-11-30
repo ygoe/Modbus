@@ -69,7 +69,7 @@ public class ModbusCollectionShouldFailTo
 	}
 
 	/// <summary>
-	/// Checks that reading an address without an object of the requested kind is rejected.
+	/// Checks that reading an address without an object is rejected.
 	/// </summary>
 	[TestMethod]
 	public void GetMissingObject()
@@ -78,6 +78,17 @@ public class ModbusCollectionShouldFailTo
 		collection.SetUInt16(5, 1);
 
 		Assert.ThrowsExactly<InvalidOperationException>(() => collection.GetUInt16(6));
+	}
+
+	/// <summary>
+	/// Checks that reading a bit value from a register is rejected.
+	/// </summary>
+	[TestMethod]
+	public void GetStateFromRegisterCollection()
+	{
+		var collection = new ModbusCollection(ModbusObjectType.HoldingRegister);
+		collection.SetUInt16(5, 1);
+
 		Assert.ThrowsExactly<InvalidOperationException>(() => collection.GetState(5));
 	}
 
