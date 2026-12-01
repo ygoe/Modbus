@@ -31,7 +31,7 @@ public class ByteBufferShouldFailTo
 
 		cts.Cancel();
 
-		await Assert.ThrowsAsync<OperationCanceledException>(
+		await Assert.ThrowsExactlyAsync<OperationCanceledException>(
 			() => task.WaitAsync(completionTimeout, TestContext.CancellationToken));
 	}
 
@@ -50,7 +50,7 @@ public class ByteBufferShouldFailTo
 
 		cts.Cancel();
 
-		await Assert.ThrowsAsync<OperationCanceledException>(
+		await Assert.ThrowsExactlyAsync<OperationCanceledException>(
 			() => task.WaitAsync(completionTimeout, TestContext.CancellationToken));
 		CollectionAssert.AreEqual(new byte[] { 0, 0 }, data);
 		Assert.AreEqual(1, buffer.Count);
@@ -68,7 +68,7 @@ public class ByteBufferShouldFailTo
 
 		cts.Cancel();
 
-		await Assert.ThrowsAsync<OperationCanceledException>(
+		await Assert.ThrowsExactlyAsync<OperationCanceledException>(
 			() => task.WaitAsync(completionTimeout, TestContext.CancellationToken));
 	}
 

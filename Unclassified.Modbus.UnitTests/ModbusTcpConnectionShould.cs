@@ -210,6 +210,7 @@ public class ModbusTcpConnectionShould
 			var stream = serverClient.GetStream();
 			var timedOutTask = SendRequest(connection, shortResponseTimeout);
 			ushort lateTransactionId = await ScriptedServer.ReadRequest(stream);
+			// Base type only: NetworkStream leaves the type of its cancellation exception open
 			await Assert.ThrowsAsync<OperationCanceledException>(() => timedOutTask);
 			byte[] lateFrame = MakeFrame(lateTransactionId, lateResponseBody);
 			await stream.WriteAsync(lateFrame, TestContext.CancellationToken);
@@ -243,6 +244,7 @@ public class ModbusTcpConnectionShould
 			var stream = serverClient.GetStream();
 			var timedOutTask = SendRequest(connection, shortResponseTimeout);
 			ushort lateTransactionId = await ScriptedServer.ReadRequest(stream);
+			// Base type only: NetworkStream leaves the type of its cancellation exception open
 			await Assert.ThrowsAsync<OperationCanceledException>(() => timedOutTask);
 			byte[] lateFrame = MakeFrame(lateTransactionId, lateResponseBody);
 			await stream.WriteAsync(lateFrame.AsMemory(0, 4), TestContext.CancellationToken);

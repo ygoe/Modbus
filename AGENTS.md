@@ -29,7 +29,7 @@ dotnet run --project ModbusServerDemo
 ## Projects
 
 - **Unclassified.Modbus** (net9.0 and net10.0, AOT-compatible): the library, with the client, its transports and the server described under Architecture.
-- **Unclassified.Modbus.UnitTests** (net10.0): the MSTest tests; see Unit test guidelines.
+- **Unclassified.Modbus.UnitTests** (net9.0 and net10.0): the MSTest tests; see Unit test guidelines.
 - **ModbusClientDemo** (net10.0): a console app that reads from and writes to a device over TCP or a serial port. It is published trimmed as a single file.
 - **ModbusServerDemo** (net10.0): a console app that runs a Modbus TCP server. It compiles `ModbusClientDemo/Util/ConsoleLogger.cs` as a linked file.
 
@@ -164,6 +164,8 @@ dotnet run --project ModbusServerDemo
 - A type whose tests would make one class too large, or that has tests with a different setup, may have one test class per entry point or domain, named `<Type><Domain>Should` (`ModbusTcpListenerConnectionShould` for the frames that `ModbusTcpListener` receives). Tests of a client and a server working together are named after that combination (`ModbusTcpClientServerShould`).
 - Variants of one behaviour are `[DataRow]`s of one test method, or `[DynamicData]` where several tests share the rows, not separate methods.
 - Separate arrange, act and assert by blank lines.
+- Assert an expected exception with `Assert.ThrowsExactly<T>` (or `ThrowsExactlyAsync<T>`), which returns the exception for further checks of its message. The exact type is part of the behaviour that callers rely on (`ModbusException` with its `Code`). Use `Assert.Throws<T>` only where the code under test promises a base type and leaves the derived type open.
+- Use the most specific assertion method for the expectation (`IsFalse`, `IsNull`, `HasCount`, `IsEmpty`, `Contains`, `IsLessThan`, `EndsWith` etc.) rather than `Assert.AreEqual` or `Assert.IsTrue` with a computed value, so that a failure reports the actual value and the MSTest analyzers raise no suggestion.
 - A test method has a one-line `<summary>` that says what it checks ("Checks that ..."), and may add what its name cannot say. A test class has a one-line summary on its main part, and `<remarks>` where a reader needs them to understand its setup.
 
 ### Where test knowledge goes

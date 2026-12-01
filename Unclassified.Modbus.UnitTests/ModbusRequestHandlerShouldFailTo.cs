@@ -254,7 +254,7 @@ public class ModbusRequestHandlerShouldFailTo
 		byte[] request = [1, 3, 0x00, 0x00, 0x00, 0x01];
 		byte[] response = new byte[254];
 
-		await Assert.ThrowsAsync<OperationCanceledException>(
+		await Assert.ThrowsExactlyAsync<OperationCanceledException>(
 			() => handler.HandleRequest(request, response, cts.Token));
 	}
 

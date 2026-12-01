@@ -129,6 +129,7 @@ public class ModbusClientShouldFailTo
 		using var client = CreateClient(connection, retryCount: 3);
 		using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(50));
 
+		// Base type only: the connection wait or retry delay may throw TaskCanceledException
 		await Assert.ThrowsAsync<OperationCanceledException>(
 			() => client.Read(ModbusObjectType.HoldingRegister, 1, new ModbusRange(0), cts.Token));
 

@@ -159,7 +159,7 @@ public class ModbusTcpListenerShould
 		listener.Dispose();
 
 		using var tcpClient = new TcpClient(AddressFamily.InterNetworkV6);
-		await Assert.ThrowsAsync<SocketException>(
+		await Assert.ThrowsExactlyAsync<SocketException>(
 			() => tcpClient.ConnectAsync(IPAddress.IPv6Loopback, port, TestContext.CancellationToken).AsTask());
 	}
 

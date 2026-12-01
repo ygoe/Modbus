@@ -119,8 +119,8 @@ dotnet_diagnostic.SYSLIB1045.severity = silent
 # SYSLIB1054: LibraryImportAttribute instead of DllImportAttribute requires allowing unsafe code
 dotnet_diagnostic.SYSLIB1054.severity = none
 
-# MSTEST0058: Allow assertions in catch blocks
-dotnet_diagnostic.MSTEST0058.severity = none
+# MSTEST0058: Report assertions in catch blocks, which pass silently when nothing is thrown
+dotnet_diagnostic.MSTEST0058.severity = warning
 
 # IDE0028: Don't always use collection initializers or expressions
 dotnet_style_collection_initializer = false
