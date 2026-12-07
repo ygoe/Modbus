@@ -60,9 +60,12 @@ public class ModbusTcpListenerShouldFailTo
 			Port = port
 		};
 
-		await Assert.ThrowsExactlyAsync<ArgumentOutOfRangeException>(
+		var ex = await Assert.ThrowsExactlyAsync<ArgumentOutOfRangeException>(
 			() => listener.StartAsync(CancellationToken.None));
 
+		Assert.AreEqual(nameof(ModbusTcpListener.Port), ex.ParamName);
+		Assert.AreEqual(port, ex.ActualValue);
+		Assert.StartsWith("The port number is not in the valid range.", ex.Message);
 		Assert.IsNull(listener.LocalEndPoint);
 	}
 }

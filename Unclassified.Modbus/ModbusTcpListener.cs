@@ -91,7 +91,12 @@ public class ModbusTcpListener : IDisposable, IHostedService
 		if (tcpListener != null)
 			throw new InvalidOperationException("The listener service is already running.");
 		if (Port < 0 || Port > ushort.MaxValue)
-			throw new ArgumentOutOfRangeException($"The port number {Port} is not in the valid range.");
+		{
+			throw new ArgumentOutOfRangeException(
+				nameof(Port),
+				Port,
+				"The port number is not in the valid range.");
+		}
 
 		var newListener = new TcpListener(IPAddress, Port);
 		try
