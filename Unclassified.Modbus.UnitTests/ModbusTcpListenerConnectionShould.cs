@@ -25,6 +25,15 @@ public class ModbusTcpListenerConnectionShould
 
 	#endregion Private data
 
+	#region Properties
+
+	/// <summary>
+	/// Gets or sets the context of the current test.
+	/// </summary>
+	public TestContext TestContext { get; set; }
+
+	#endregion Properties
+
 	#region Test initialization and cleanup
 
 	/// <summary>
@@ -76,7 +85,7 @@ public class ModbusTcpListenerConnectionShould
 			0x12, 0x34, 0x00, 0x00, 0x00, 0x05, 1, 4, 2, 0x05, 0x05,
 			0x12, 0x35, 0x00, 0x00, 0x00, 0x05, 1, 4, 2, 0x06, 0x06
 		];
-		CollectionAssert.AreEqual(expected, responses);
+		Assert.AreSequenceEqual(expected, responses);
 	}
 
 	/// <summary>
@@ -95,7 +104,7 @@ public class ModbusTcpListenerConnectionShould
 		await stream.WriteAsync(MakeFrame(0x0002, [1, 4, 0x00, 0x05, 0x00, 0x01]), TestContext.CancellationToken);
 		byte[] response = await ReadExactly(stream, 11);
 
-		CollectionAssert.AreEqual(MakeFrame(0x0002, [1, 4, 2, 0x05, 0x05]), response);
+		Assert.AreSequenceEqual(MakeFrame(0x0002, [1, 4, 2, 0x05, 0x05]), response);
 	}
 
 	/// <summary>
@@ -133,7 +142,7 @@ public class ModbusTcpListenerConnectionShould
 		await stream.WriteAsync(MakeFrame(0x0001, body), TestContext.CancellationToken);
 		byte[] response = await ReadExactly(stream, 11);
 
-		CollectionAssert.AreEqual(MakeFrame(0x0001, [1, 4, 2, 0x05, 0x05]), response);
+		Assert.AreSequenceEqual(MakeFrame(0x0001, [1, 4, 2, 0x05, 0x05]), response);
 	}
 
 	/// <summary>
@@ -157,7 +166,7 @@ public class ModbusTcpListenerConnectionShould
 			TestContext.CancellationToken);
 		byte[] response = await ReadExactly(stream, 11);
 
-		CollectionAssert.AreEqual(MakeFrame(0x0002, [1, 4, 2, 0x05, 0x05]), response);
+		Assert.AreSequenceEqual(MakeFrame(0x0002, [1, 4, 2, 0x05, 0x05]), response);
 	}
 
 	/// <summary>
@@ -292,15 +301,6 @@ public class ModbusTcpListenerConnectionShould
 	}
 
 	#endregion Helper methods
-
-	#region Properties
-
-	/// <summary>
-	/// Gets or sets the context of the current test.
-	/// </summary>
-	public TestContext TestContext { get; set; }
-
-	#endregion Properties
 
 	#region Private classes
 

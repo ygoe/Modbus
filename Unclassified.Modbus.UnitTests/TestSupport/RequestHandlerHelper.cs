@@ -13,7 +13,7 @@ internal static class RequestHandlerHelper
 	public static void AssertException(byte[] response, byte functionCode, ModbusError error)
 	{
 		byte[] expected = [1, (byte)(functionCode | 0x80), (byte)error];
-		CollectionAssert.AreEqual(expected, response);
+		Assert.AreSequenceEqual(expected, response);
 	}
 
 	/// <summary>

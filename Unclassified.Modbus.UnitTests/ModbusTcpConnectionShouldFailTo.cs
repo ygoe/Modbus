@@ -28,6 +28,15 @@ public class ModbusTcpConnectionShouldFailTo
 
 	#endregion Private data
 
+	#region Properties
+
+	/// <summary>
+	/// Gets or sets the context of the current test.
+	/// </summary>
+	public TestContext TestContext { get; set; }
+
+	#endregion Properties
+
 	#region Test initialization and cleanup
 
 	/// <summary>
@@ -107,13 +116,4 @@ public class ModbusTcpConnectionShouldFailTo
 	}
 
 	#endregion Frame header
-
-	#region Properties
-
-	/// <summary>
-	/// Gets or sets the context of the current test.
-	/// </summary>
-	public TestContext TestContext { get; set; }
-
-	#endregion Properties
 }

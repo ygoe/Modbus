@@ -42,6 +42,15 @@ public class ModbusTcpConnectionShould
 
 	#endregion Private data
 
+	#region Properties
+
+	/// <summary>
+	/// Gets or sets the context of the current test.
+	/// </summary>
+	public TestContext TestContext { get; set; }
+
+	#endregion Properties
+
 	#region Test initialization and cleanup
 
 	/// <summary>
@@ -222,7 +231,7 @@ public class ModbusTcpConnectionShould
 				MakeFrame(transactionId, responseBody),
 				TestContext.CancellationToken);
 
-			CollectionAssert.AreEqual(responseBody, await responseTask);
+			Assert.AreSequenceEqual(responseBody, await responseTask);
 		}
 		finally
 		{
@@ -256,7 +265,7 @@ public class ModbusTcpConnectionShould
 				(byte[])[.. lateFrame[4..], .. MakeFrame(transactionId, responseBody)],
 				TestContext.CancellationToken);
 
-			CollectionAssert.AreEqual(responseBody, await responseTask);
+			Assert.AreSequenceEqual(responseBody, await responseTask);
 		}
 		finally
 		{
@@ -333,7 +342,7 @@ public class ModbusTcpConnectionShould
 
 			await stream.WriteAsync(MakeFrame(transactionId, body), TestContext.CancellationToken);
 
-			CollectionAssert.AreEqual(body, await responseTask);
+			Assert.AreSequenceEqual(body, await responseTask);
 		}
 		finally
 		{
@@ -375,13 +384,4 @@ public class ModbusTcpConnectionShould
 	}
 
 	#endregion Helper methods
-
-	#region Properties
-
-	/// <summary>
-	/// Gets or sets the context of the current test.
-	/// </summary>
-	public TestContext TestContext { get; set; }
-
-	#endregion Properties
 }

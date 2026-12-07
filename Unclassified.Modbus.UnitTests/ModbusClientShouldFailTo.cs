@@ -9,6 +9,15 @@ namespace Unclassified.Modbus.UnitTests;
 [TestClass]
 public class ModbusClientShouldFailTo
 {
+	#region Properties
+
+	/// <summary>
+	/// Gets or sets the context of the current test.
+	/// </summary>
+	public TestContext TestContext { get; set; }
+
+	#endregion Properties
+
 	#region Read
 
 	/// <summary>
@@ -392,13 +401,4 @@ public class ModbusClientShouldFailTo
 	}
 
 	#endregion Response checks
-
-	#region Properties
-
-	/// <summary>
-	/// Gets or sets the context of the current test.
-	/// </summary>
-	public TestContext TestContext { get; set; }
-
-	#endregion Properties
 }

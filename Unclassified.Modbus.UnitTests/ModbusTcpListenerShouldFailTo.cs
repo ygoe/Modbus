@@ -11,6 +11,11 @@ namespace Unclassified.Modbus.UnitTests;
 public class ModbusTcpListenerShouldFailTo
 {
 	/// <summary>
+	/// Gets or sets the context of the current test.
+	/// </summary>
+	public TestContext TestContext { get; set; }
+
+	/// <summary>
 	/// Checks that a running listener cannot be started again.
 	/// </summary>
 	[TestMethod]
@@ -55,18 +60,9 @@ public class ModbusTcpListenerShouldFailTo
 			Port = port
 		};
 
-		await Assert.ThrowsExactlyAsync<ArgumentException>(
+		await Assert.ThrowsExactlyAsync<ArgumentOutOfRangeException>(
 			() => listener.StartAsync(CancellationToken.None));
 
 		Assert.IsNull(listener.LocalEndPoint);
 	}
-
-	#region Properties
-
-	/// <summary>
-	/// Gets or sets the context of the current test.
-	/// </summary>
-	public TestContext TestContext { get; set; }
-
-	#endregion Properties
 }

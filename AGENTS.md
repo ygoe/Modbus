@@ -164,9 +164,15 @@ dotnet run --project ModbusServerDemo
 - A type whose tests would make one class too large, or that has tests with a different setup, may have one test class per entry point or domain, named `<Type><Domain>Should` (`ModbusTcpListenerConnectionShould` for the frames that `ModbusTcpListener` receives). Tests of a client and a server working together are named after that combination (`ModbusTcpClientServerShould`).
 - Variants of one behaviour are `[DataRow]`s of one test method, or `[DynamicData]` where several tests share the rows, not separate methods.
 - Separate arrange, act and assert by blank lines.
+- A test method has a one-line `<summary>` that says what it checks ("Checks that ..."), and may add what its name cannot say. A test class has a one-line summary on its main part, and `<remarks>` where a reader needs them to understand its setup.
+
+### Assertions
+
+- Assert only with the `Assert` class, never with `CollectionAssert` or `StringAssert`: `Assert` has the string checks (`StartsWith`, `EndsWith`, `Contains`, `MatchesRegex`) and the collection checks.
+- Write the expected elements of a collection as a collection expression: `Assert.AreSequenceEqual<byte>([0x03, 0x00, 0x01], body)`. `AreSequenceEqual` compares in order, or in any order with `SequenceOrder.InAnyOrder`, and accepts any sequence as the actual value, so it needs no `ToArray()`. Use it for every collection whose elements compare by `Equals`, such as strings and numbers.
+- Use `Assert.AreEquivalent` only to compare structured objects by content, such as a `RequestEventArgs` or a list of them, which have no value equality. It compares in order and deeply: it recurses into public properties and fields, nested collections and dictionaries, and ignores an `Equals` override that comes without `IEquatable<T>`. Don't use it for collections of values: it is ambiguous with its span overloads when the actual value is an array, and it has no option to ignore the order.
 - Assert an expected exception with `Assert.ThrowsExactly<T>` (or `ThrowsExactlyAsync<T>`), which returns the exception for further checks of its message. The exact type is part of the behaviour that callers rely on (`ModbusException` with its `Code`). Use `Assert.Throws<T>` only where the code under test promises a base type and leaves the derived type open.
 - Use the most specific assertion method for the expectation (`IsFalse`, `IsNull`, `HasCount`, `IsEmpty`, `Contains`, `IsLessThan`, `EndsWith` etc.) rather than `Assert.AreEqual` or `Assert.IsTrue` with a computed value, so that a failure reports the actual value and the MSTest analyzers raise no suggestion.
-- A test method has a one-line `<summary>` that says what it checks ("Checks that ..."), and may add what its name cannot say. A test class has a one-line summary on its main part, and `<remarks>` where a reader needs them to understand its setup.
 
 ### Where test knowledge goes
 
@@ -176,6 +182,7 @@ dotnet run --project ModbusServerDemo
 
 - The library makes its internal types visible to the test project with `InternalsVisibleTo` (in `Unclassified.Modbus.csproj`), so tests call them directly instead of making them public.
 - Run the tests with `dotnet test --project Unclassified.Modbus.UnitTests`. `global.json` selects the Microsoft.Testing.Platform runner, so the test project must keep `EnableMSTestRunner`.
+- A test class that needs its `TestContext` declares the property `public TestContext TestContext { get; set; }` in its main file, not as a constructor parameter. The property follows the fields and precedes the constructor and the other members. In a file that groups its members in `#region` blocks, it goes into a `Properties` region, after the `Private data` region if there is one. MSTest sets the property on each new instance of the class before it runs the test. Pass `TestContext.CancellationToken` only to a parameter that means "stop waiting", never to one that cancels the operation under test as part of its behaviour.
 
 ### Test doubles
 

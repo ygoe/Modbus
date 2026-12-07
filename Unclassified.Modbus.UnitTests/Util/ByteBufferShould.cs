@@ -17,6 +17,15 @@ public class ByteBufferShould
 
 	#endregion Private data
 
+	#region Properties
+
+	/// <summary>
+	/// Gets or sets the context of the current test.
+	/// </summary>
+	public TestContext TestContext { get; set; }
+
+	#endregion Properties
+
 	#region Synchronous methods
 
 	/// <summary>
@@ -30,8 +39,8 @@ public class ByteBufferShould
 		buffer.Enqueue([4, 5]);
 
 		Assert.AreEqual(5, buffer.Count);
-		CollectionAssert.AreEqual(new byte[] { 1, 2 }, buffer.Dequeue(2));
-		CollectionAssert.AreEqual(new byte[] { 3, 4, 5 }, buffer.Dequeue(10));
+		Assert.AreSequenceEqual<byte>([1, 2], buffer.Dequeue(2));
+		Assert.AreSequenceEqual<byte>([3, 4, 5], buffer.Dequeue(10));
 		Assert.AreEqual(0, buffer.Count);
 	}
 
@@ -47,8 +56,8 @@ public class ByteBufferShould
 		buffer.Enqueue([4, 5, 6]);
 
 		Assert.AreEqual(4, buffer.Capacity);
-		CollectionAssert.AreEqual(new byte[] { 3, 4, 5, 6 }, buffer.Buffer);
-		CollectionAssert.AreEqual(new byte[] { 3, 4, 5, 6 }, buffer.Dequeue(4));
+		Assert.AreSequenceEqual<byte>([3, 4, 5, 6], buffer.Buffer);
+		Assert.AreSequenceEqual<byte>([3, 4, 5, 6], buffer.Dequeue(4));
 	}
 
 	/// <summary>
@@ -63,7 +72,7 @@ public class ByteBufferShould
 		buffer.Enqueue([4, 5, 6, 7, 8]);
 
 		Assert.IsGreaterThanOrEqualTo(7, buffer.Capacity);
-		CollectionAssert.AreEqual(new byte[] { 2, 3, 4, 5, 6, 7, 8 }, buffer.Dequeue(7));
+		Assert.AreSequenceEqual<byte>([2, 3, 4, 5, 6, 7, 8], buffer.Dequeue(7));
 	}
 
 	/// <summary>
@@ -78,7 +87,7 @@ public class ByteBufferShould
 		buffer.Enqueue([7]);
 
 		Assert.AreEqual(8, buffer.Capacity);
-		CollectionAssert.AreEqual(new byte[] { 1, 2, 3, 4, 5, 6, 7 }, buffer.Dequeue(7));
+		Assert.AreSequenceEqual<byte>([1, 2, 3, 4, 5, 6, 7], buffer.Dequeue(7));
 	}
 
 	/// <summary>
@@ -93,7 +102,7 @@ public class ByteBufferShould
 		buffer.Enqueue([7, 8, 9]);
 
 		Assert.IsGreaterThanOrEqualTo(9, buffer.Capacity);
-		CollectionAssert.AreEqual(new byte[] { 1, 2, 3, 4, 5, 6, 7, 8, 9 }, buffer.Dequeue(9));
+		Assert.AreSequenceEqual<byte>([1, 2, 3, 4, 5, 6, 7, 8, 9], buffer.Dequeue(9));
 	}
 
 	/// <summary>
@@ -106,7 +115,7 @@ public class ByteBufferShould
 
 		byte[] bytes = buffer.Peek(6);
 
-		CollectionAssert.AreEqual(new byte[] { 1, 2, 3, 4, 5, 6 }, bytes);
+		Assert.AreSequenceEqual<byte>([1, 2, 3, 4, 5, 6], bytes);
 		Assert.AreEqual(6, buffer.Count);
 	}
 
@@ -125,7 +134,7 @@ public class ByteBufferShould
 		buffer.Dequeue(15);
 
 		Assert.AreEqual(expectedCapacity, buffer.Capacity);
-		CollectionAssert.AreEqual(new byte[] { 15, 16, 17, 18, 19 }, buffer.Buffer);
+		Assert.AreSequenceEqual<byte>([15, 16, 17, 18, 19], buffer.Buffer);
 	}
 
 	/// <summary>
@@ -140,7 +149,7 @@ public class ByteBufferShould
 		buffer.Dequeue(19);
 
 		Assert.AreEqual(4, buffer.Capacity);
-		CollectionAssert.AreEqual(new byte[] { 19 }, buffer.Buffer);
+		Assert.AreSequenceEqual<byte>([19], buffer.Buffer);
 	}
 
 	/// <summary>
@@ -169,7 +178,7 @@ public class ByteBufferShould
 		var buffer = new ByteBuffer();
 		buffer.Enqueue([1, 2, 3]);
 
-		CollectionAssert.AreEqual(new byte[] { 1, 2 }, buffer.Peek(2));
+		Assert.AreSequenceEqual<byte>([1, 2], buffer.Peek(2));
 		Assert.AreEqual(3, buffer.Count);
 	}
 
@@ -204,8 +213,8 @@ public class ByteBufferShould
 
 		buffer.Enqueue([2, 3, 4]);
 
-		CollectionAssert.AreEqual(
-			new byte[] { 1, 2, 3 },
+		Assert.AreSequenceEqual<byte>(
+			[1, 2, 3],
 			await task.WaitAsync(completionTimeout, TestContext.CancellationToken));
 		Assert.AreEqual(1, buffer.Count);
 	}
@@ -224,7 +233,7 @@ public class ByteBufferShould
 		buffer.Enqueue([1, 2, 3, 4]);
 
 		await task.WaitAsync(completionTimeout, TestContext.CancellationToken);
-		CollectionAssert.AreEqual(new byte[] { 0, 1, 2, 3, 0 }, data);
+		Assert.AreSequenceEqual<byte>([0, 1, 2, 3, 0], data);
 		Assert.AreEqual(1, buffer.Count);
 	}
 
@@ -242,7 +251,7 @@ public class ByteBufferShould
 		await buffer.DequeueAsync(data, 0, 2, TestContext.CancellationToken)
 			.WaitAsync(completionTimeout, TestContext.CancellationToken);
 
-		CollectionAssert.AreEqual(new byte[] { 1, 2 }, data);
+		Assert.AreSequenceEqual<byte>([1, 2], data);
 		Assert.AreEqual(4, buffer.Count);
 	}
 
@@ -280,13 +289,4 @@ public class ByteBufferShould
 	}
 
 	#endregion Helper methods
-
-	#region Properties
-
-	/// <summary>
-	/// Gets or sets the context of the current test.
-	/// </summary>
-	public TestContext TestContext { get; set; }
-
-	#endregion Properties
 }

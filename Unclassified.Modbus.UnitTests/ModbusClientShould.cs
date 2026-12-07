@@ -10,6 +10,15 @@ namespace Unclassified.Modbus.UnitTests;
 [TestClass]
 public class ModbusClientShould
 {
+	#region Properties
+
+	/// <summary>
+	/// Gets or sets the context of the current test.
+	/// </summary>
+	public TestContext TestContext { get; set; }
+
+	#endregion Properties
+
 	#region Read
 
 	/// <summary>
@@ -26,7 +35,7 @@ public class ModbusClientShould
 		var objects = await client.Read(ModbusObjectType.HoldingRegister, 1, range, TestContext.CancellationToken);
 
 		byte[] expectedRequest = [1, 3, 0x01, 0x02, 0x00, 0x02];
-		CollectionAssert.AreEqual(expectedRequest, connection.Requests.Single());
+		Assert.AreSequenceEqual(expectedRequest, connection.Requests.Single());
 		Assert.AreEqual((ushort)0x1234, objects.GetUInt16(0x0102));
 		Assert.AreEqual((ushort)0xabcd, objects.GetUInt16(0x0103));
 	}
@@ -43,11 +52,11 @@ public class ModbusClientShould
 		var objects = await client.Read(ModbusObjectType.Coil, 1, new ModbusRange(0, 9), TestContext.CancellationToken);
 
 		byte[] expectedRequest = [1, 1, 0x00, 0x00, 0x00, 10];
-		CollectionAssert.AreEqual(expectedRequest, connection.Requests.Single());
-		Assert.AreEqual(10, objects.Count);
+		Assert.AreSequenceEqual(expectedRequest, connection.Requests.Single());
+		Assert.HasCount(10, objects);
 		bool[] states = [.. Enumerable.Range(0, 10).Select(objects.GetState)];
-		CollectionAssert.AreEqual(
-			new[] { true, false, true, false, false, false, false, false, false, true },
+		Assert.AreSequenceEqual(
+			[true, false, true, false, false, false, false, false, false, true],
 			states);
 	}
 
@@ -63,8 +72,8 @@ public class ModbusClientShould
 		var objects = await client.Read(
 			ModbusObjectType.InputRegister, 1, new ModbusRange(0, 199), TestContext.CancellationToken);
 
-		CollectionAssert.AreEqual(new[] { (0, 125), (125, 75) }, GetStartAndCounts(connection));
-		Assert.AreEqual(200, objects.Count);
+		Assert.AreSequenceEqual([(0, 125), (125, 75)], GetStartAndCounts(connection));
+		Assert.HasCount(200, objects);
 		Assert.AreEqual((ushort)150, objects.GetUInt16(150));
 	}
 
@@ -79,9 +88,7 @@ public class ModbusClientShould
 
 		await client.Read(ModbusObjectType.HoldingRegister, 1, new ModbusRange(0, 24), TestContext.CancellationToken);
 
-		CollectionAssert.AreEqual(
-			new[] { (0, 10), (10, 10), (20, 5) },
-			GetStartAndCounts(connection));
+		Assert.AreSequenceEqual([(0, 10), (10, 10), (20, 5)], GetStartAndCounts(connection));
 	}
 
 	/// <summary>
@@ -97,7 +104,7 @@ public class ModbusClientShould
 
 		await client.Read(ModbusObjectType.HoldingRegister, 1, ranges, TestContext.CancellationToken);
 
-		CollectionAssert.AreEqual(new[] { (0, 7) }, GetStartAndCounts(connection));
+		Assert.AreSequenceEqual([(0, 7)], GetStartAndCounts(connection));
 	}
 
 	/// <summary>
@@ -114,8 +121,8 @@ public class ModbusClientShould
 		var objects = await client.Read(
 			ModbusObjectType.HoldingRegister, 1, new ModbusRange(0, 9), TestContext.CancellationToken);
 
-		CollectionAssert.AreEqual(new[] { (0, 10), (4, 6), (8, 2) }, GetStartAndCounts(connection));
-		Assert.AreEqual(10, objects.Count);
+		Assert.AreSequenceEqual([(0, 10), (4, 6), (8, 2)], GetStartAndCounts(connection));
+		Assert.HasCount(10, objects);
 		Assert.AreEqual((ushort)9, objects.GetUInt16(9));
 	}
 
@@ -136,7 +143,7 @@ public class ModbusClientShould
 			ModbusObjectType.HoldingRegister, 1, new ModbusRange(0, 1), TestContext.CancellationToken);
 
 		Assert.HasCount(2, connection.Requests);
-		Assert.AreEqual(2, objects.Count);
+		Assert.HasCount(2, objects);
 	}
 
 	/// <summary>
@@ -217,7 +224,7 @@ public class ModbusClientShould
 
 		await client.Read(ModbusObjectType.HoldingRegister, 1, new ModbusRange(0, 199), TestContext.CancellationToken);
 
-		CollectionAssert.AreEqual(new[] { (0, 125), (125, 75) }, GetStartAndCounts(connection));
+		Assert.AreSequenceEqual([(0, 125), (125, 75)], GetStartAndCounts(connection));
 	}
 
 	/// <summary>
@@ -280,7 +287,7 @@ public class ModbusClientShould
 		Assert.AreEqual((ushort)2, requestArgs.Count);
 		Assert.IsNotNull(responseArgs);
 		Assert.AreEqual((byte)5, responseArgs.DeviceId);
-		CollectionAssert.AreEqual(new ushort[] { 10, 11 }, responseArgs.DataArray);
+		Assert.AreSequenceEqual<ushort>([10, 11], responseArgs.DataArray);
 	}
 
 	/// <summary>
@@ -297,9 +304,7 @@ public class ModbusClientShould
 		await client.Read(ModbusObjectType.Coil, 1, new ModbusRange(0, 9), TestContext.CancellationToken);
 
 		Assert.IsNotNull(responseArgs);
-		CollectionAssert.AreEqual(
-			new ushort[] { 1, 0, 1, 0, 0, 0, 0, 0, 0, 1 },
-			responseArgs.DataArray);
+		Assert.AreSequenceEqual<ushort>([1, 0, 1, 0, 0, 0, 0, 0, 0, 1], responseArgs.DataArray);
 	}
 
 	/// <summary>
@@ -338,9 +343,9 @@ public class ModbusClientShould
 		Assert.AreEqual((ushort)10, requestArgs[1].StartAddress);
 		Assert.HasCount(2, responseArgs);
 		Assert.AreEqual((byte)1, responseArgs[0].DeviceId);
-		CollectionAssert.AreEqual(new ushort[] { 0, 1 }, responseArgs[0].DataArray);
+		Assert.AreSequenceEqual<ushort>([0, 1], responseArgs[0].DataArray);
 		Assert.AreEqual((byte)2, responseArgs[1].DeviceId);
-		CollectionAssert.AreEqual(new ushort[] { 10 }, responseArgs[1].DataArray);
+		Assert.AreSequenceEqual<ushort>([10], responseArgs[1].DataArray);
 	}
 
 	#endregion Read
@@ -361,7 +366,7 @@ public class ModbusClientShould
 		await client.Write(1, objects, TestContext.CancellationToken);
 
 		byte[] expectedRequest = [1, 6, 0x00, 0x10, 0xbe, 0xef];
-		CollectionAssert.AreEqual(expectedRequest, connection.Requests.Single());
+		Assert.AreSequenceEqual(expectedRequest, connection.Requests.Single());
 	}
 
 	/// <summary>
@@ -378,7 +383,7 @@ public class ModbusClientShould
 		await client.Write(1, objects, TestContext.CancellationToken);
 
 		byte[] expectedRequest = [1, 5, 0x00, 0x03, 0xff, 0x00];
-		CollectionAssert.AreEqual(expectedRequest, connection.Requests.Single());
+		Assert.AreSequenceEqual(expectedRequest, connection.Requests.Single());
 	}
 
 	/// <summary>
@@ -395,7 +400,7 @@ public class ModbusClientShould
 		await client.Write(1, objects, TestContext.CancellationToken);
 
 		byte[] expectedRequest = [1, 5, 0x00, 0x03, 0x00, 0x00];
-		CollectionAssert.AreEqual(expectedRequest, connection.Requests.Single());
+		Assert.AreSequenceEqual(expectedRequest, connection.Requests.Single());
 	}
 
 	/// <summary>
@@ -414,7 +419,7 @@ public class ModbusClientShould
 		await client.Write(1, objects, TestContext.CancellationToken);
 
 		Assert.HasCount(2, connection.Requests);
-		CollectionAssert.AreEqual(connection.Requests[0], connection.Requests[1]);
+		Assert.AreSequenceEqual(connection.Requests[0], connection.Requests[1]);
 	}
 
 	/// <summary>
@@ -430,8 +435,8 @@ public class ModbusClientShould
 
 		await client.Write(1, objects, TestContext.CancellationToken);
 
-		CollectionAssert.AreEqual(
-			new byte[] { 1, 16, 0x00, 0x20, 0x00, 0x02, 4, 0x12, 0x34, 0x56, 0x78 },
+		Assert.AreSequenceEqual<byte>(
+			[1, 16, 0x00, 0x20, 0x00, 0x02, 4, 0x12, 0x34, 0x56, 0x78],
 			connection.Requests.Single());
 	}
 
@@ -452,8 +457,8 @@ public class ModbusClientShould
 
 		await client.Write(1, objects, TestContext.CancellationToken);
 
-		CollectionAssert.AreEqual(
-			new byte[] { 1, 15, 0x00, 0x00, 0x00, 10, 2, 0x05, 0x02 },
+		Assert.AreSequenceEqual<byte>(
+			[1, 15, 0x00, 0x00, 0x00, 10, 2, 0x05, 0x02],
 			connection.Requests.Single());
 	}
 
@@ -476,9 +481,7 @@ public class ModbusClientShould
 		await client.Write(1, objects, TestContext.CancellationToken);
 
 		Assert.IsNotNull(requestArgs);
-		CollectionAssert.AreEqual(
-			new ushort[] { 1, 0, 1, 0, 0, 0, 0, 0, 0, 1 },
-			requestArgs.DataArray);
+		Assert.AreSequenceEqual<ushort>([1, 0, 1, 0, 0, 0, 0, 0, 0, 1], requestArgs.DataArray);
 	}
 
 	/// <summary>
@@ -503,7 +506,7 @@ public class ModbusClientShould
 		await client.Write(1, objects, TestContext.CancellationToken);
 
 		byte[] functionCodes = [.. connection.Requests.Select(r => r[1])];
-		CollectionAssert.AreEqual(new byte[] { 16, 6, 6 }, functionCodes);
+		Assert.AreSequenceEqual<byte>([16, 6, 6], functionCodes);
 		Assert.IsTrue(client.AlwaysWriteSingle);
 	}
 
@@ -528,7 +531,7 @@ public class ModbusClientShould
 		await client.Write(1, objects, TestContext.CancellationToken);
 
 		byte[] functionCodes = [.. connection.Requests.Select(r => r[1])];
-		CollectionAssert.AreEqual(new byte[] { 6, 16 }, functionCodes);
+		Assert.AreSequenceEqual<byte>([6, 16], functionCodes);
 		Assert.IsTrue(client.AlwaysWriteMultiple);
 	}
 
@@ -548,7 +551,7 @@ public class ModbusClientShould
 
 		await client.Write(1, objects, TestContext.CancellationToken);
 
-		CollectionAssert.AreEqual(new[] { (0, 123), (123, 7) }, GetStartAndCounts(connection));
+		Assert.AreSequenceEqual([(0, 123), (123, 7)], GetStartAndCounts(connection));
 	}
 
 	/// <summary>
@@ -567,7 +570,7 @@ public class ModbusClientShould
 		await client.Write(1, objects, TestContext.CancellationToken);
 
 		byte[] functionCodes = [.. connection.Requests.Select(r => r[1])];
-		CollectionAssert.AreEqual(new byte[] { 6, 16 }, functionCodes);
+		Assert.AreSequenceEqual<byte>([6, 16], functionCodes);
 		Assert.IsTrue(client.AlwaysWriteMultiple);
 	}
 
@@ -599,7 +602,7 @@ public class ModbusClientShould
 		Assert.AreEqual((byte)16, connection.Requests[0][1]);
 		for (int i = 0; i < expectedSingleRequests.Length; i++)
 		{
-			CollectionAssert.AreEqual(expectedSingleRequests[i], connection.Requests[i + 1]);
+			Assert.AreSequenceEqual(expectedSingleRequests[i], connection.Requests[i + 1]);
 		}
 	}
 
@@ -625,9 +628,9 @@ public class ModbusClientShould
 
 		await client.Write(1, objects, TestContext.CancellationToken);
 
-		CollectionAssert.AreEqual(new[] { (0x10, 4), (0x12, 2) }, GetStartAndCounts(connection));
+		Assert.AreSequenceEqual([(0x10, 4), (0x12, 2)], GetStartAndCounts(connection));
 		byte[] expectedRequest = [1, 16, 0x00, 0x12, 0x00, 0x02, 4, 0x33, 0x33, 0x44, 0x44];
-		CollectionAssert.AreEqual(expectedRequest, connection.Requests[1]);
+		Assert.AreSequenceEqual(expectedRequest, connection.Requests[1]);
 	}
 
 	/// <summary>
@@ -648,7 +651,7 @@ public class ModbusClientShould
 		await client.Write(1, objects, TestContext.CancellationToken);
 
 		byte[] functionCodes = [.. connection.Requests.Select(r => r[1])];
-		CollectionAssert.AreEqual(new byte[] { 6, 6 }, functionCodes);
+		Assert.AreSequenceEqual<byte>([6, 6], functionCodes);
 	}
 
 	#endregion Write
@@ -677,7 +680,7 @@ public class ModbusClientShould
 
 		var values = await client.ReadDeviceIdentification(1, TestContext.CancellationToken);
 
-		CollectionAssert.AreEqual(new byte[] { 1, 43, 14, 1, 0 }, connection.Requests.Single());
+		Assert.AreSequenceEqual<byte>([1, 43, 14, 1, 0], connection.Requests.Single());
 		Assert.AreEqual("ABC", values[ModbusDeviceIdentificationObject.VendorName]);
 		Assert.AreEqual("P1", values[ModbusDeviceIdentificationObject.ProductCode]);
 		Assert.AreEqual("1.0", values[ModbusDeviceIdentificationObject.MajorMinorRevision]);
@@ -718,7 +721,7 @@ public class ModbusClientShould
 		byte[] expectedLastRequest =
 			[1, 43, 14, 2, (byte)ModbusDeviceIdentificationObject.VendorUrl];
 		Assert.HasCount(3, connection.Requests);
-		CollectionAssert.AreEqual(expectedLastRequest, connection.Requests[2]);
+		Assert.AreSequenceEqual(expectedLastRequest, connection.Requests[2]);
 		Assert.AreEqual("V", values[ModbusDeviceIdentificationObject.VendorName]);
 		Assert.AreEqual("url", values[ModbusDeviceIdentificationObject.VendorUrl]);
 	}
@@ -752,7 +755,7 @@ public class ModbusClientShould
 
 		byte[] expectedLastRequest =
 			[1, 43, 14, 3, (byte)ModbusDeviceIdentificationObject.FirstPrivateObject];
-		CollectionAssert.AreEqual(expectedLastRequest, connection.Requests[^1]);
+		Assert.AreSequenceEqual(expectedLastRequest, connection.Requests[^1]);
 		Assert.AreEqual("x", values[ModbusDeviceIdentificationObject.FirstPrivateObject]);
 	}
 
@@ -779,7 +782,7 @@ public class ModbusClientShould
 		var values = await client.ReadDeviceIdentification(1, TestContext.CancellationToken);
 
 		Assert.HasCount(2, connection.Requests);
-		CollectionAssert.AreEqual(new byte[] { 1, 43, 14, 1, 0x02 }, connection.Requests[1]);
+		Assert.AreSequenceEqual<byte>([1, 43, 14, 1, 0x02], connection.Requests[1]);
 		Assert.AreEqual("A", values[ModbusDeviceIdentificationObject.VendorName]);
 		Assert.AreEqual("C", values[ModbusDeviceIdentificationObject.MajorMinorRevision]);
 	}
@@ -899,10 +902,10 @@ public class ModbusClientShould
 		var objects = await client.Read(
 			ModbusObjectType.HoldingRegister, 1, range, TestContext.CancellationToken);
 
-		Assert.AreEqual(2, objects.Count);
+		Assert.HasCount(2, objects);
 		Assert.AreEqual((ushort)1, objects.GetUInt16(65534));
 		Assert.AreEqual((ushort)2, objects.GetUInt16(65535));
-		CollectionAssert.AreEqual(new ushort[] { 1, 2 }, responseArgs?.DataArray);
+		Assert.AreSequenceEqual<ushort>([1, 2], responseArgs?.DataArray);
 	}
 
 	/// <summary>
@@ -923,7 +926,7 @@ public class ModbusClientShould
 		var objects = await client.Read(
 			ModbusObjectType.HoldingRegister, 1, range, TestContext.CancellationToken);
 
-		CollectionAssert.AreEqual(new[] { (0, 2), (1, 1) }, GetStartAndCounts(connection));
+		Assert.AreSequenceEqual([(0, 2), (1, 1)], GetStartAndCounts(connection));
 		Assert.AreEqual((ushort)5, objects.GetUInt16(0));
 		Assert.AreEqual((ushort)1, objects.GetUInt16(1));
 	}
@@ -941,7 +944,7 @@ public class ModbusClientShould
 		var objects = await client.Read(
 			ModbusObjectType.Coil, 1, range, TestContext.CancellationToken);
 
-		Assert.AreEqual(10, objects.Count);
+		Assert.HasCount(10, objects);
 		Assert.IsTrue(objects.GetState(9));
 	}
 
@@ -1080,13 +1083,4 @@ public class ModbusClientShould
 	}
 
 	#endregion Load
-
-	#region Properties
-
-	/// <summary>
-	/// Gets or sets the context of the current test.
-	/// </summary>
-	public TestContext TestContext { get; set; }
-
-	#endregion Properties
 }

@@ -34,7 +34,7 @@ public class ModbusCollectionShould
 				new ModbusHoldingRegister { Address = 5, Value = 2 }
 			]);
 
-		Assert.AreEqual(1, collection.Count);
+		Assert.HasCount(1, collection);
 		Assert.AreEqual((ushort)2, collection.GetUInt16(5));
 	}
 
@@ -50,7 +50,7 @@ public class ModbusCollectionShould
 
 		collection.Clear();
 
-		Assert.AreEqual(0, collection.Count);
+		Assert.IsEmpty(collection);
 		Assert.AreEqual(ModbusObjectType.Coil, collection.ObjectType);
 	}
 
@@ -64,7 +64,7 @@ public class ModbusCollectionShould
 		collection.Add(new ModbusHoldingRegister { Address = 5, Value = 1 });
 		collection.Add(new ModbusHoldingRegister { Address = 5, Value = 2 });
 
-		Assert.AreEqual(1, collection.Count);
+		Assert.HasCount(1, collection);
 		Assert.AreEqual((ushort)2, collection.GetUInt16(5));
 	}
 
@@ -83,7 +83,7 @@ public class ModbusCollectionShould
 		var ranges = collection.GetRanges(10, 0);
 
 		ModbusRange[] expected = [new(0, 2), new(5)];
-		CollectionAssert.AreEqual(expected, ranges.ToArray());
+		Assert.AreSequenceEqual(expected, ranges);
 	}
 
 	/// <summary>
@@ -111,7 +111,7 @@ public class ModbusCollectionShould
 
 		Assert.IsFalse(collection.Remove(new ModbusHoldingRegister { Address = 5, Value = 2 }));
 		Assert.IsTrue(collection.Remove(new ModbusHoldingRegister { Address = 5, Value = 1 }));
-		Assert.AreEqual(0, collection.Count);
+		Assert.IsEmpty(collection);
 	}
 
 	/// <summary>
@@ -134,8 +134,8 @@ public class ModbusCollectionShould
 			new ModbusCoil { Address = 2, State = false }
 		];
 		Assert.IsNull(array[0]);
-		CollectionAssert.AreEquivalent(expected, array[1..]);
-		CollectionAssert.AreEquivalent(expected, list);
+		Assert.AreSequenceEqual(expected, array[1..], SequenceOrder.InAnyOrder);
+		Assert.AreSequenceEqual(expected, list, SequenceOrder.InAnyOrder);
 	}
 
 	/// <summary>
@@ -150,7 +150,7 @@ public class ModbusCollectionShould
 
 		collection.SetUInt16(address, 0xbeef);
 
-		Assert.AreEqual(1, collection.Count);
+		Assert.HasCount(1, collection);
 		Assert.AreEqual((ushort)0xbeef, collection.GetUInt16(address));
 	}
 
@@ -288,7 +288,7 @@ public class ModbusCollectionShould
 		var collection = new ModbusCollection(ModbusObjectType.HoldingRegister);
 		collection.SetString8(0, "ABC");
 
-		Assert.AreEqual(2, collection.Count);
+		Assert.HasCount(2, collection);
 		Assert.AreEqual((ushort)0x4300, collection.GetUInt16(1));
 		Assert.AreEqual("ABC", collection.GetString8(0, 3));
 	}

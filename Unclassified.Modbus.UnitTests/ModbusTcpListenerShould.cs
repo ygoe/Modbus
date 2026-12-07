@@ -19,6 +19,15 @@ public class ModbusTcpListenerShould
 
 	#endregion Private data
 
+	#region Properties
+
+	/// <summary>
+	/// Gets or sets the context of the current test.
+	/// </summary>
+	public TestContext TestContext { get; set; }
+
+	#endregion Properties
+
 	#region Listener lifecycle
 
 	/// <summary>
@@ -92,8 +101,8 @@ public class ModbusTcpListenerShould
 		}
 
 		Assert.HasCount(2, sockets);
-		CollectionAssert.AreEqual(new[] { false, false }, boundStates);
-		CollectionAssert.AreEqual(new[] { true, true }, reuseStates);
+		Assert.AreSequenceEqual([false, false], boundStates);
+		Assert.AreSequenceEqual([true, true], reuseStates);
 	}
 
 	/// <summary>
@@ -164,13 +173,4 @@ public class ModbusTcpListenerShould
 	}
 
 	#endregion Listener lifecycle
-
-	#region Properties
-
-	/// <summary>
-	/// Gets or sets the context of the current test.
-	/// </summary>
-	public TestContext TestContext { get; set; }
-
-	#endregion Properties
 }

@@ -17,6 +17,15 @@ public class ByteBufferShouldFailTo
 
 	#endregion Private data
 
+	#region Properties
+
+	/// <summary>
+	/// Gets or sets the context of the current test.
+	/// </summary>
+	public TestContext TestContext { get; set; }
+
+	#endregion Properties
+
 	#region Asynchronous methods
 
 	/// <summary>
@@ -52,7 +61,7 @@ public class ByteBufferShouldFailTo
 
 		await Assert.ThrowsExactlyAsync<OperationCanceledException>(
 			() => task.WaitAsync(completionTimeout, TestContext.CancellationToken));
-		CollectionAssert.AreEqual(new byte[] { 0, 0 }, data);
+		Assert.AreSequenceEqual<byte>([0, 0], data);
 		Assert.AreEqual(1, buffer.Count);
 	}
 
@@ -88,17 +97,8 @@ public class ByteBufferShouldFailTo
 
 		Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => buffer.SetCapacity(2));
 
-		CollectionAssert.AreEqual(new byte[] { 1, 2, 3 }, buffer.Buffer);
+		Assert.AreSequenceEqual<byte>([1, 2, 3], buffer.Buffer);
 	}
 
 	#endregion Capacity
-
-	#region Properties
-
-	/// <summary>
-	/// Gets or sets the context of the current test.
-	/// </summary>
-	public TestContext TestContext { get; set; }
-
-	#endregion Properties
 }

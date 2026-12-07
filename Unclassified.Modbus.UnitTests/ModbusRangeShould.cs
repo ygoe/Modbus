@@ -324,7 +324,7 @@ public class ModbusRangeShould
 		ModbusRange[] expected)
 	{
 		var actual = ModbusRange.Combine(ranges, maxLength, allowedWaste);
-		CollectionAssert.AreEqual(expected, actual.ToArray());
+		Assert.AreSequenceEqual(expected, actual);
 	}
 
 	/// <summary>

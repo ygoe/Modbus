@@ -21,6 +21,15 @@ public class ModbusTcpClientServerShould
 
 	#endregion Private data
 
+	#region Properties
+
+	/// <summary>
+	/// Gets or sets the context of the current test.
+	/// </summary>
+	public TestContext TestContext { get; set; }
+
+	#endregion Properties
+
 	#region Test initialization and cleanup
 
 	/// <summary>
@@ -106,7 +115,7 @@ public class ModbusTcpClientServerShould
 
 		var registers = await client.Read(ModbusObjectType.InputRegister, 1, range, TestContext.CancellationToken);
 
-		Assert.AreEqual(300, registers.Count);
+		Assert.HasCount(300, registers);
 		Assert.AreEqual((ushort)299, registers.GetUInt16(299));
 	}
 
@@ -126,8 +135,8 @@ public class ModbusTcpClientServerShould
 
 		await client.Write(1, coils, TestContext.CancellationToken);
 
-		CollectionAssert.AreEqual(
-			new[] { new ModbusRange(0, 1967), new ModbusRange(1968, 2099) },
+		Assert.AreSequenceEqual(
+			[new ModbusRange(0, 1967), new ModbusRange(1968, 2099)],
 			handler.WrittenRanges);
 	}
 
@@ -160,13 +169,4 @@ public class ModbusTcpClientServerShould
 	}
 
 	#endregion Helper methods
-
-	#region Properties
-
-	/// <summary>
-	/// Gets or sets the context of the current test.
-	/// </summary>
-	public TestContext TestContext { get; set; }
-
-	#endregion Properties
 }

@@ -22,7 +22,7 @@ public class ModbusRequestHandlerShould
 
 		byte[] response = await Handle(handler, [7, 3, 0x00, 0x10, 0x00, 0x02]);
 
-		CollectionAssert.AreEqual(new byte[] { 7, 3, 4, 0x12, 0x34, 0xab, 0xcd }, response);
+		Assert.AreSequenceEqual<byte>([7, 3, 4, 0x12, 0x34, 0xab, 0xcd], response);
 		Assert.AreEqual((byte)7, handler.LastDeviceId);
 	}
 
@@ -40,7 +40,7 @@ public class ModbusRequestHandlerShould
 
 		byte[] response = await Handle(handler, [1, 1, 0x00, 0x00, 0x00, 10]);
 
-		CollectionAssert.AreEqual(new byte[] { 1, 1, 2, 0x05, 0x02 }, response);
+		Assert.AreSequenceEqual<byte>([1, 1, 2, 0x05, 0x02], response);
 	}
 
 	/// <summary>
@@ -89,7 +89,7 @@ public class ModbusRequestHandlerShould
 
 		byte[] response = await Handle(handler, [1, 3, 0xff, 0xff, 0x00, 0x01]);
 
-		CollectionAssert.AreEqual(new byte[] { 1, 3, 2, 0x00, 0x01 }, response);
+		Assert.AreSequenceEqual<byte>([1, 3, 2, 0x00, 0x01], response);
 	}
 
 	/// <summary>
@@ -102,7 +102,7 @@ public class ModbusRequestHandlerShould
 
 		byte[] response = await Handle(handler, [1, 3, 0x00, 0x05, 0x00, 0x02]);
 
-		CollectionAssert.AreEqual(new byte[] { 1, 3, 4, 0x00, 0x05, 0x00, 0x06 }, response);
+		Assert.AreSequenceEqual<byte>([1, 3, 4, 0x00, 0x05, 0x00, 0x06], response);
 	}
 
 	#endregion Read requests
@@ -122,7 +122,7 @@ public class ModbusRequestHandlerShould
 
 		byte[] response = await Handle(handler, request);
 
-		CollectionAssert.AreEqual(request, response);
+		Assert.AreSequenceEqual(request, response);
 		Assert.AreEqual(expected, handler.Coils[3]);
 	}
 
@@ -137,7 +137,7 @@ public class ModbusRequestHandlerShould
 
 		byte[] response = await Handle(handler, request);
 
-		CollectionAssert.AreEqual(request, response);
+		Assert.AreSequenceEqual(request, response);
 		Assert.AreEqual((ushort)0xbeef, handler.HoldingRegisters[0x10]);
 	}
 
@@ -151,11 +151,11 @@ public class ModbusRequestHandlerShould
 
 		byte[] response = await Handle(handler, [1, 15, 0x00, 0x00, 0x00, 10, 2, 0x05, 0x02]);
 
-		CollectionAssert.AreEqual(new byte[] { 1, 15, 0x00, 0x00, 0x00, 10 }, response);
-		CollectionAssert.AreEqual(new[] { new ModbusRange(0, 9) }, handler.WrittenRanges);
+		Assert.AreSequenceEqual<byte>([1, 15, 0x00, 0x00, 0x00, 10], response);
+		Assert.AreSequenceEqual([new ModbusRange(0, 9)], handler.WrittenRanges);
 		bool[] states = [.. Enumerable.Range(0, 10).Select(a => handler.Coils[(ushort)a])];
-		CollectionAssert.AreEqual(
-			new[] { true, false, true, false, false, false, false, false, false, true },
+		Assert.AreSequenceEqual(
+			[true, false, true, false, false, false, false, false, false, true],
 			states);
 	}
 
@@ -171,7 +171,7 @@ public class ModbusRequestHandlerShould
 			handler,
 			[1, 16, 0x00, 0x20, 0x00, 0x02, 4, 0x12, 0x34, 0x56, 0x78]);
 
-		CollectionAssert.AreEqual(new byte[] { 1, 16, 0x00, 0x20, 0x00, 0x02 }, response);
+		Assert.AreSequenceEqual<byte>([1, 16, 0x00, 0x20, 0x00, 0x02], response);
 		Assert.AreEqual((ushort)0x1234, handler.HoldingRegisters[0x20]);
 		Assert.AreEqual((ushort)0x5678, handler.HoldingRegisters[0x21]);
 	}
@@ -186,7 +186,7 @@ public class ModbusRequestHandlerShould
 
 		byte[] response = await Handle(handler, MakeWriteCoilsRequest(1968));
 
-		CollectionAssert.AreEqual(new byte[] { 1, 15, 0x00, 0x00, 0x07, 0xb0 }, response);
+		Assert.AreSequenceEqual<byte>([1, 15, 0x00, 0x00, 0x07, 0xb0], response);
 	}
 
 	/// <summary>
@@ -199,8 +199,8 @@ public class ModbusRequestHandlerShould
 
 		byte[] response = await Handle(handler, MakeWriteRegistersRequest(123));
 
-		CollectionAssert.AreEqual(new byte[] { 1, 16, 0x00, 0x00, 0x00, 123 }, response);
-		CollectionAssert.AreEqual(new[] { new ModbusRange(0, 122) }, handler.WrittenRanges);
+		Assert.AreSequenceEqual<byte>([1, 16, 0x00, 0x00, 0x00, 123], response);
+		Assert.AreSequenceEqual([new ModbusRange(0, 122)], handler.WrittenRanges);
 	}
 
 	#endregion Write requests

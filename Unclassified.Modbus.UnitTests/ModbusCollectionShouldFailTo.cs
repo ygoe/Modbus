@@ -121,7 +121,7 @@ public class ModbusCollectionShouldFailTo
 
 		Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => setValue(collection));
 
-		Assert.AreEqual(1, collection.Count);
+		Assert.HasCount(1, collection);
 		Assert.AreEqual(7, collection.GetUInt16(0xfffe));
 	}
 

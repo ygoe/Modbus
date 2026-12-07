@@ -127,7 +127,7 @@ public class ModbusSerialConnectionShould
 		byte[] responseBody = ModbusSerialConnection.ExtractResponseBody(
 			received, responseLength, null).ToArray();
 
-		CollectionAssert.AreEqual(new byte[] { 1, 3, 2, 0x00, 0x01 }, responseBody);
+		Assert.AreSequenceEqual<byte>([1, 3, 2, 0x00, 0x01], responseBody);
 	}
 
 	#endregion ExtractResponseBody
@@ -142,7 +142,7 @@ public class ModbusSerialConnectionShould
 	{
 		byte[] frame = ModbusSerialConnection.MakeMessageFrame([1, 3, 0x00, 0x00, 0x00, 0x0a]).ToArray();
 
-		CollectionAssert.AreEqual(new byte[] { 1, 3, 0x00, 0x00, 0x00, 0x0a, 0xc5, 0xcd }, frame);
+		Assert.AreSequenceEqual<byte>([1, 3, 0x00, 0x00, 0x00, 0x0a, 0xc5, 0xcd], frame);
 	}
 
 	#endregion MakeMessageFrame
