@@ -160,6 +160,7 @@ dotnet run --project ModbusServerDemo
 - A test where the operation reports to its caller that it did not do what was asked (it throws, returns an error result or `false` from a `Try` method, or a request handler sends an exception response) goes into a second class `XxxShouldFailTo` next to it. Its method name is the attempted operation with the condition that prevents it, completing that sentence (`ModbusCollectionShouldFailTo.SetStateInRegisterCollection`), not the check that detects it. A type gets an `XxxShouldFailTo` class only when it has such tests. Such a test may also check that the operation changed nothing, e.g. that no request was repeated.
 - A test where the type declines, ignores, skips or limits something without reporting it shows ordinary behaviour and stays in `XxxShould`, named with the verb of the outcome (`IgnoreMoreRegistersThanRequested`). What a failed operation actively does besides reporting the failure, such as closing the connection, is also a behaviour of its own in `XxxShould` (`CloseConnectionAfterCrcError`).
 - Each `[TestMethod]` covers exactly one behaviour. Name it in concise PascalCase that completes the `XxxShould` sentence, without articles unless the name would be misread without them (`RetryAfterBusyResponse`, not `RetryTheRequestAfterABusyResponse`).
+- A behaviour is what the code must do on one input or event, with all its required effects, which a test may check with several assertions. Parts of a test that depend on conditions of their own, which could each be varied and tested apart, belong into tests of their own.
 - A test file mirrors the directory and namespace of the type under test: `Unclassified.Modbus/Util/ByteBuffer.cs` is tested in `Unclassified.Modbus.UnitTests/Util/ByteBufferShould.cs`, namespace `Unclassified.Modbus.UnitTests.Util`. Split a large test class into partial class files by domain, like other classes.
 - A type whose tests would make one class too large, or that has tests with a different setup, may have one test class per entry point or domain, named `<Type><Domain>Should` (`ModbusTcpListenerConnectionShould` for the frames that `ModbusTcpListener` receives). Tests of a client and a server working together are named after that combination (`ModbusTcpClientServerShould`).
 - Variants of one behaviour are `[DataRow]`s of one test method, or `[DynamicData]` where several tests share the rows, not separate methods.
@@ -194,6 +195,7 @@ dotnet run --project ModbusServerDemo
 
 - Feed the code under test its data the way it receives it in operation. Data that arrives by another path can have a different shape or timing, and the test would fail, or pass, for a reason that does not occur in operation.
 - Write request and response bodies and frames as byte arrays in the order they go on the wire, so that a reader can compare them with the Modbus specification.
+- Show the values that the expected result depends on in the test itself, not only as a helper's default. Otherwise a change of the default breaks the test or, worse, lets it pass without checking anything.
 
 ### Shared state
 
