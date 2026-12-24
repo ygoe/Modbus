@@ -15,6 +15,7 @@ dotnet run --project ModbusServerDemo
 ```
 
 - `Directory.Build.props` sends all build output to `artifacts/` (`artifacts/bin/<project>/debug`, `artifacts/obj/...`), not to per-project `bin/obj`.
+- `Directory.Packages.props` holds the versions of all NuGet packages (central package management). A `PackageReference` in a project file has no `Version`.
 - The build is free of warnings; keep it that way.
 - The library and the tests target `net9.0` and `net10.0`, the demo apps only `net10.0`. Library code must compile and behave the same on both runtimes, and `dotnet test` runs every test once per framework.
 - Unit tests use MSTest on the Microsoft.Testing.Platform runner; see Unit test guidelines. `test-coverage.cmd` runs them with code coverage and creates an HTML report in `artifacts\coveragereport`.

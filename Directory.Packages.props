@@ -1,0 +1,22 @@
+<Project>
+	<PropertyGroup>
+		<ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+	</PropertyGroup>
+
+	<!-- Library: 11.x versions of the Microsoft and System packages don't support net9.0 -->
+	<ItemGroup>
+		<PackageVersion Include="Microsoft.Extensions.Hosting.Abstractions" Version="10.0.16" />
+		<PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.16" />
+		<PackageVersion Include="System.IO.Ports" Version="10.0.16" />
+		<PackageVersion Include="Unclassified.NetRevisionTask" Version="0.4.5" />
+	</ItemGroup>
+
+	<!-- Unit tests -->
+	<ItemGroup>
+		<PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
+		<PackageVersion Include="Microsoft.Testing.Extensions.CodeCoverage" Version="18.12.0" />
+		<PackageVersion Include="Microsoft.Testing.Extensions.TrxReport" Version="2.5.3" />
+		<PackageVersion Include="MSTest" Version="4.5.3" />
+		<PackageVersion Include="System.Text.Json" Version="10.0.16" />
+	</ItemGroup>
+</Project>
